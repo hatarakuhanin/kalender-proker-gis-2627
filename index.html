@@ -1044,10 +1044,10 @@
         </select>
         <select id="categoryFilter">
           <option value="ALL">Semua Kategori</option>
-          <option value="proker">Proker Inti</option>
-          <option value="rapat">Rapat</option>
-          <option value="penugasan">Penugasan</option>
-          <option value="undangan">Undangan / Delegasi</option>
+          <option value="keseluruhan">Keseluruhan</option>
+          <option value="pimpinan">Pimpinan</option>
+          <option value="divisi">Divisi</option>
+          <option value="lainnya">Lainnya</option>
         </select>
       </div>
     </section>
@@ -1129,10 +1129,10 @@
           <div>
             <label for="evtCategory">Kategori</label>
             <select id="evtCategory">
-              <option value="proker">Proker Inti</option>
-              <option value="rapat">Rapat</option>
-              <option value="penugasan">Penugasan</option>
-              <option value="undangan">Undangan / Delegasi</option>
+              <option value="keseluruhan">Keseluruhan</option>
+              <option value="pimpinan">Pimpinan</option>
+              <option value="divisi">Divisi</option>
+              <option value="lainnya">Lainnya</option>
             </select>
           </div>
           <div><label for="evtDate" id="lbl_evtDate">Tanggal</label><input type="date" id="evtDate" required /></div>
@@ -1294,18 +1294,18 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
 
 
     const CAT_UI = {
-      proker: { title: "Nama Proker", date: "Tanggal Pelaksanaan", pic: "Ketua Pelaksana / PIC", loc: "Tempat / Platform" },
-      rapat: { title: "Nama Rapat", date: "Tanggal", pic: "Pimpinan Rapat", loc: "Tempat / Link" },
-      penugasan: { title: "Nama Tugas / Acara", date: "Tenggat / Tanggal", pic: "PIC / Tim yang Ditunjuk", loc: "Tempat / Platform" },
-      undangan: { title: "Nama Acara", date: "Tanggal", pic: "Nama Delegasi", loc: "Lokasi" }
+      keseluruhan: { title: "Nama Program / Kegiatan", date: "Tanggal Pelaksanaan", pic: "Ketua Pelaksana / PIC", loc: "Tempat / Platform" },
+      pimpinan: { title: "Nama Agenda Pimpinan", date: "Tanggal", pic: "Pimpinan / PIC", loc: "Tempat / Link" },
+      divisi: { title: "Nama Agenda Divisi", date: "Tanggal", pic: "Pimpinan / PIC Divisi", loc: "Tempat / Link" },
+      lainnya: { title: "Nama Kegiatan", date: "Tanggal / Tenggat", pic: "PIC / Penanggung Jawab", loc: "Tempat / Platform" }
     };
     const CAT_FIELDS = {
-      proker: [],
-      rapat: [["jenis", "Jenis Rapat", ["Pleno", "Divisi", "BoD", "Insidental"]], ["jam", "Jam", "time"]],
-      penugasan: [["pemberi", "Pemberi Tugas (mis. Bu Gina / Pembina)"]],
-      undangan: [["instansi", "Instansi Pengundang"], ["surat", "Surat Tugas", ["Belum", "Sudah"]], ["hadir", "Status Kehadiran", ["Belum Dikonfirmasi", "Akan Hadir", "Hadir", "Tidak Hadir"]]]
+      keseluruhan: [],
+      pimpinan: [["jenis", "Jenis Agenda", ["Rapat Pimpinan", "Pleno", "Koordinasi", "Insidental"]], ["jam", "Jam", "time"]],
+      divisi: [["jenis", "Jenis Agenda", ["Rapat Divisi", "Koordinasi", "Evaluasi", "Insidental"]], ["jam", "Jam", "time"]],
+      lainnya: [["pemberi", "Pemberi Tugas (opsional)"], ["instansi", "Instansi Pengundang (opsional)"], ["surat", "Surat Tugas", ["Belum", "Sudah"]], ["hadir", "Status Kehadiran", ["Belum Dikonfirmasi", "Akan Hadir", "Hadir", "Tidak Hadir"]]]
     };
-    const DOC_LABEL = { proker: "Dokumentasi", rapat: "Dokumentasi", penugasan: "Dokumentasi / Bukti", undangan: "Dokumentasi / Sertifikat" };
+    const DOC_LABEL = { keseluruhan: "Dokumentasi", pimpinan: "Dokumentasi", divisi: "Dokumentasi", lainnya: "Dokumentasi / Bukti" };
 
     function cleanDetail(raw) {
       const out = {};
@@ -1317,13 +1317,13 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       const cat = document.getElementById("evtCategory").value;
       const ui = CAT_UI[cat];
       const divSel = document.getElementById("evtDivision");
-      divSel.querySelector('[value="GIS"]').disabled = cat !== "penugasan";
-      if (cat !== "penugasan" && divSel.value === "GIS") divSel.value = "BOD";
+      divSel.querySelector('[value="GIS"]').disabled = cat !== "lainnya";
+      if (cat !== "lainnya" && divSel.value === "GIS") divSel.value = "BOD";
       document.getElementById("lblTitle").textContent = ui.title;
       document.getElementById("lbl_evtDate").textContent = ui.date;
       document.getElementById("lbl_evtPic").textContent = ui.pic;
       document.getElementById("lbl_evtLocation").textContent = ui.loc;
-      document.getElementById("evtBudget").parentElement.style.display = (cat === "proker" || cat === "penugasan") ? "" : "none";
+      document.getElementById("evtBudget").parentElement.style.display = (cat === "keseluruhan" || cat === "lainnya") ? "" : "none";
       document.getElementById("catFields").innerHTML = CAT_FIELDS[cat].map(([key, label, type]) => {
         const v = escapeHtml(values[key] || "");
         const control = Array.isArray(type)
@@ -1349,12 +1349,12 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
     }
 
     function renderCatDetail(ev) {
-      const cat = ev.category || "proker";
+      const cat = migrateCategory(ev.category, ev.division);
       const d = ev.detail || {};
       const extra = `<a class="btn" href="${escapeHtml(gcalUrl(ev))}" target="_blank" rel="noopener noreferrer">📅 Tambah ke Google Calendar</a>`;
       let rows = CAT_FIELDS[cat].map(([key, label]) =>
         `<div class="feedback-item" style="margin:0;"><strong>${label}:</strong> ${key === "linkDoc" ? renderLinkOrText(d[key]) : escapeHtml(d[key] || "-")}</div>`);
-      if (cat === "rapat") rows.push(`<div class="feedback-item" style="margin:0;"><strong>Status Notulensi:</strong> ${ev.notulensi_absensi ? "Selesai" : "Belum"}</div>`);
+      if (cat === "pimpinan" || cat === "divisi") rows.push(`<div class="feedback-item" style="margin:0;"><strong>Status Notulensi:</strong> ${ev.notulensi_absensi ? "Selesai" : "Belum"}</div>`);
       return `<div style="display:flex;flex-direction:column;gap:5px;margin:0 0 8px;font-size:0.82rem;"><strong>${CATEGORY_LABELS[cat]}</strong>${rows.join("")}${extra}</div>`;
     }
 
@@ -1378,7 +1378,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       const rawDiv = String(raw.division || "").trim();
       if (strictDivision && !VALID_DIVISIONS.includes(rawDiv)) return null;
       const division = rawDiv || "BOD";
-      const category = VALID_CATEGORIES.includes(raw.category) ? raw.category : "proker";
+      const category = migrateCategory(raw.category, division);
       const status = VALID_STATUSES.includes(raw.status) ? raw.status : "scheduled";
       const feedbacks = Array.isArray(raw.feedbacks)
         ? raw.feedbacks
@@ -1556,13 +1556,21 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       { y: 2027, m: 10, label: "November 2027" }
     ];
 
-    const VALID_CATEGORIES = ["proker", "rapat", "penugasan", "undangan"];
+    const VALID_CATEGORIES = ["keseluruhan", "pimpinan", "divisi", "lainnya"];
     const CATEGORY_LABELS = {
-      proker: "Proker Inti",
-      rapat: "Rapat",
-      penugasan: "Penugasan",
-      undangan: "Undangan / Delegasi"
+      keseluruhan: "Keseluruhan",
+      pimpinan: "Pimpinan",
+      divisi: "Divisi",
+      lainnya: "Lainnya"
     };
+
+    // Kompatibilitas data lama dari kategori sebelumnya.
+    function migrateCategory(value, division) {
+      if (VALID_CATEGORIES.includes(value)) return value;
+      if (value === "rapat") return division === "BOD" ? "pimpinan" : "divisi";
+      if (value === "penugasan" || value === "undangan") return "lainnya";
+      return "keseluruhan";
+    }
 
     const DIV_COLORS = { GIS: "#4B0020",
       BOD: "#1B2A5B",
@@ -1691,7 +1699,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
         if (div !== "ALL" && ev.division !== div && ev.division !== "GIS") return false;
         if (st !== "ALL" && ev.status !== st) return false;
         const cat = document.getElementById("categoryFilter").value;
-        if (cat !== "ALL" && (ev.category || "proker") !== cat) return false;
+        if (cat !== "ALL" && migrateCategory(ev.category, ev.division) !== cat) return false;
         if (q) {
           const hay = `${ev.title} ${ev.division} ${ev.pic} ${ev.location} ${ev.description} ${ev.notes}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -1886,7 +1894,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
     document.body.appendChild(rekapEl);
 
     function rekapItem(ev, no) {
-      const cat = ev.category || "proker";
+      const cat = migrateCategory(ev.category, ev.division);
       const d = ev.detail || {};
       const row = (label, html) => `<tr><th>${label}</th><td>${html}</td></tr>`;
       const text = v => escapeHtml(v || "-");
@@ -1897,7 +1905,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
         ${row(CAT_UI[cat].pic, text(ev.pic))}
         ${row(CAT_UI[cat].loc, text(ev.location))}
         ${CAT_FIELDS[cat].map(([k, label]) => row(label, k === "linkDoc" ? renderLinkOrText(d[k]) : text(d[k]))).join("")}
-        ${cat === "proker" || cat === "penugasan" ? row("RAB / Biaya", text(ev.budget)) : ""}
+        ${cat === "keseluruhan" || cat === "lainnya" ? row("RAB / Biaya", text(ev.budget)) : ""}
         ${row("Deskripsi", text(ev.description))}
         ${row("Catatan Evaluasi", text(ev.notes))}
         ${row("Notulensi &amp; Absensi", renderLinkOrText(ev.notulensi_absensi))}
@@ -1915,7 +1923,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       const shortTable = list => `<table><tr><td>Tanggal</td><td>Kegiatan</td><td>PIC</td><td>Notulensi &amp; Absensi</td><td>Dokumentasi</td></tr>${list.map(e => `<tr><td>${escapeHtml(e.date)}</td><td>${escapeHtml(e.title)}</td><td>${escapeHtml(e.pic || "-")}</td><td>${renderLinkOrText(e.notulensi_absensi)}</td><td>${renderLinkOrText(e.dokumentasi)}</td></tr>`).join("")}</table>`;
       const printed = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
       document.getElementById("rekapBody").innerHTML = `<h2>Rekap Program Kerja GIS 2026/2027</h2><p>Dicetak: ${printed}${from || to ? ` · Periode: ${from || "awal"} s.d. ${to || "akhir"}` : ""}</p>` + divs.map(div => {
-        const list = events.filter(e => e.division === div && (e.category || "proker") === "proker" && (!from || e.date >= from) && (!to || e.date <= to)).sort((a, b) => a.date.localeCompare(b.date));
+        const list = events.filter(e => e.division === div && (e.category || "keseluruhan") === "keseluruhan" && (!from || e.date >= from) && (!to || e.date <= to)).sort((a, b) => a.date.localeCompare(b.date));
         const done = list.filter(e => e.status === "done").length;
         return `<h3>${DIV_LABELS[div] || div}: ${done}/${list.length} terlaksana</h3>` + (list.length ? (short ? shortTable(list) : list.map((e, i) => rekapItem(e, i + 1)).join("")) : "<p>Belum ada.</p>");
       }).join("");
@@ -2221,7 +2229,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
               </div>
               <h3>${escapeHtml(ev.title)}</h3>
               <div class="meta-row">
-                <span>👤 <strong>${CAT_UI[ev.category || "proker"].pic}:</strong> ${escapeHtml(ev.pic || "-")}</span>
+                <span>👤 <strong>${CAT_UI[migrateCategory(ev.category, ev.division)].pic}:</strong> ${escapeHtml(ev.pic || "-")}</span>
                 <span>📍 <strong>Tempat:</strong> ${escapeHtml(ev.location || "-")}</span>
                 ${ev.budget && ev.budget !== "-" ? `<span>💰 <strong>RAB:</strong> ${escapeHtml(ev.budget)}</span>` : ""}
               </div>
@@ -2243,7 +2251,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
                 <strong style="font-size:0.82rem;color:var(--olive-dark)">📂 Notulensi &amp; Absensi serta Dokumentasi</strong>
                 <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;font-size:0.82rem;">
                   <div class="feedback-item" style="margin:0;"><strong>Notulensi &amp; Absensi:</strong> ${renderLinkOrText(archiveVal)}</div>
-                  <div class="feedback-item" style="margin:0;"><strong>${DOC_LABEL[ev.category || "proker"]}:</strong> ${renderLinkOrText(ev.dokumentasi)}</div>
+                  <div class="feedback-item" style="margin:0;"><strong>${DOC_LABEL[migrateCategory(ev.category, ev.division)]}:</strong> ${renderLinkOrText(ev.dokumentasi)}</div>
                 </div>
                 ${hasAnyAdmin() ? `
                   <form data-action="archive-form" data-id="${safeId}" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
@@ -2376,7 +2384,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
         document.getElementById("evtBudget").value = ev.budget || "";
         document.getElementById("evtDesc").value = ev.description || "";
         document.getElementById("evtNotes").value = ev.notes || "";
-        document.getElementById("evtCategory").value = ev.category || "proker";
+        document.getElementById("evtCategory").value = migrateCategory(ev.category, ev.division);
         renderCatFields(ev.detail || {});
       } else {
         const cur = PERIOD_MONTHS[currentIdx];
@@ -2384,7 +2392,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
         document.getElementById("evtId").value = "";
         document.getElementById("evtDate").value = presetDate || formatDateKey(cur.y, cur.m, 1);
         document.getElementById("evtStatus").value = "scheduled";
-        document.getElementById("evtCategory").value = "proker";
+        document.getElementById("evtCategory").value = "keseluruhan";
         renderCatFields();
       }
       document.getElementById("formModal").classList.add("open");
