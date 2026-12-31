@@ -920,7 +920,40 @@
       .month-title { min-width: 132px; font-size: 0.96rem; }
       .event-pill { font-size: 0.65rem; padding: 2px 4px; }
     }
-  </style>
+  
+    /* Perataan teks panjang: setara Justify (rata kanan-kiri) di Microsoft Word */
+    .modal-body p,
+    .event-card p,
+    #newsBox details p,
+    #rekapBody .item td,
+    #rekapBody .item td p,
+    .feedback-item {
+      text-align: justify;
+      text-justify: inter-word;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+      hyphens: auto;
+    }
+    /* Kolom tabel rekap dibuat nyaman dibaca dan tidak merusak label */
+    #rekapBody .item th {
+      text-align: left;
+      vertical-align: top;
+      white-space: nowrap;
+    }
+    #rekapBody .item td {
+      vertical-align: top;
+    }
+    /* Isian berita dan deskripsi panjang tetap rapi saat ditampilkan */
+    #newsBox details p {
+      margin: 8px 0 4px;
+      white-space: pre-wrap;
+    }
+    @media (max-width: 600px) {
+      .modal-body p, #newsBox details p, #rekapBody .item td, .feedback-item {
+        text-align: left;
+      }
+    }
+</style>
 </head>
 <body>
   <div class="app">
