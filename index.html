@@ -313,6 +313,22 @@
       }
     }
 
+    #rekap { display: none; position: fixed; inset: 0; z-index: 2000; overflow: auto; background: #fff; color: #111; padding: 16px; font-size: 0.82rem; }
+    body.rekap-open { overflow: hidden; }
+    body.rekap-open #rekap { display: block; }
+    #rekap .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    #rekap table { border-collapse: collapse; width: 100%; margin: 6px 0 14px; }
+    #rekap th, #rekap td { border: 1px solid #999; padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    #rekap th { width: 32%; }
+    #rekap a { color: #111; }
+    #rekap h4 { margin: 10px 0 0; break-after: avoid; }
+    #rekap .item { break-inside: avoid; }
+    @media print {
+      body.rekap-open { overflow: visible; background: #fff; }
+      body.rekap-open > *:not(#rekap) { display: none !important; }
+      body.rekap-open #rekap { position: static; overflow: visible; padding: 0; }
+      #rekap .bar { display: none; }
+    }
   </style>
   <style>
     :root {
@@ -656,6 +672,8 @@
     .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
     .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 0.77rem; font-weight: 600; border: 1px solid transparent; }
     .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .div-GIS { background: #F6E3EA; color: #4B0020; border-color: #B9798F; }
+    .div-GIS .dot { background: #4B0020; }
     .div-BOD { background: #E6ECF8; color: #1B2A5B; border-color: #7F97D6; }
     .div-BOD .dot { background: #1B2A5B; }
     .div-HRD { background: #E3F3EA; color: #1B5E3C; border-color: #9DD1B5; }
@@ -920,7 +938,8 @@
         <span id="syncBadge" class="sync-badge" role="status" aria-live="polite">☁️ Memuat...</span>
         <button type="button" class="btn btn-ghost" id="btnRefreshSync" title="Segarkan data dari server" aria-label="Segarkan data dari server">↻</button>
         <span id="adminStatusBadge" class="admin-badge" style="display:none;">🔓 Mode Admin Aktif</span>
-        <button class="btn btn-olive" id="btnAddNew" style="display:none;">+ Tambah Proker</button>
+        <button class="btn btn-olive" id="btnAddNew" style="display:none;">+ Tambah Kegiatan</button>
+        <button type="button" class="btn" id="btnRekap">🖨️ Rekap Proker</button>
         <button class="btn" id="btnAdminToggle">🔒 Login Admin</button>
 
         <div class="settings-wrap">
@@ -981,6 +1000,7 @@
           <option value="CMR">CMR (Capital and Market Research)</option>
           <option value="AS">AS (Account Specialist)</option>
           <option value="MEDCOM">MEDCOM (Media and Communication)</option>
+          <option value="GIS">GIS (Semua Divisi)</option>
         </select>
         <select id="statusFilter">
           <option value="ALL">Semua Status</option>
@@ -988,6 +1008,13 @@
           <option value="done">Berjalan / Terlaksana</option>
           <option value="not_running">Tidak Berjalan</option>
           <option value="postponed">Tertunda</option>
+        </select>
+        <select id="categoryFilter">
+          <option value="ALL">Semua Kategori</option>
+          <option value="proker">Proker Inti</option>
+          <option value="rapat">Rapat</option>
+          <option value="penugasan">Penugasan</option>
+          <option value="undangan">Undangan / Delegasi</option>
         </select>
       </div>
     </section>
@@ -1060,13 +1087,22 @@
   <div class="backdrop" id="formModal">
     <div class="modal">
       <div class="modal-head">
-        <h2 id="formModalTitle">Tambah Proker</h2>
+        <h2 id="formModalTitle">Tambah Kegiatan</h2>
         <button class="btn" id="closeFormModal">&times;</button>
       </div>
       <form class="modal-body" id="prokerForm">
         <input type="hidden" id="evtId" />
         <div class="field-grid">
-          <div><label for="evtDate">Tanggal</label><input type="date" id="evtDate" required /></div>
+          <div>
+            <label for="evtCategory">Kategori</label>
+            <select id="evtCategory">
+              <option value="proker">Proker Inti</option>
+              <option value="rapat">Rapat</option>
+              <option value="penugasan">Penugasan</option>
+              <option value="undangan">Undangan / Delegasi</option>
+            </select>
+          </div>
+          <div><label for="evtDate" id="lbl_evtDate">Tanggal</label><input type="date" id="evtDate" required /></div>
           <div>
             <label for="evtDivision">Divisi</label>
             <select id="evtDivision">
@@ -1076,6 +1112,7 @@
               <option value="CMR">CMR (Capital and Market Research)</option>
               <option value="AS">AS (Account Specialist)</option>
               <option value="MEDCOM">MEDCOM (Media and Communication)</option>
+              <option value="GIS">GIS (Semua Divisi)</option>
             </select>
           </div>
           <div>
@@ -1085,16 +1122,17 @@
             </select>
           </div>
         </div>
-        <div><label for="evtTitle">Nama Proker</label><input type="text" id="evtTitle" required /></div>
+        <div><label for="evtTitle" id="lblTitle">Nama Proker</label><input type="text" id="evtTitle" required /></div>
         <div class="field-grid">
-          <div><label for="evtPic">PIC</label><input type="text" id="evtPic" placeholder="Nama penanggung jawab" /></div>
-          <div><label for="evtLocation">Tempat / Platform</label><input type="text" id="evtLocation" placeholder="Aula FEBI / Online / dll" /></div>
+          <div><label for="evtPic" id="lbl_evtPic">PIC</label><input type="text" id="evtPic" placeholder="Nama penanggung jawab" /></div>
+          <div><label for="evtLocation" id="lbl_evtLocation">Tempat / Platform</label><input type="text" id="evtLocation" placeholder="Aula FEBI / Online / dll" /></div>
           <div><label for="evtBudget">RAB / Biaya</label><input type="text" id="evtBudget" placeholder="Contoh: Rp300.000" /></div>
         </div>
+        <div class="field-grid" id="catFields"></div>
         <div><label for="evtDesc">Deskripsi Singkat</label><textarea id="evtDesc"></textarea></div>
         <div><label for="evtNotes">Catatan Evaluasi / Alasan Status</label><textarea id="evtNotes"></textarea></div>
         <div class="card-actions">
-          <button type="submit" class="btn btn-olive">Simpan Proker</button>
+          <button type="submit" class="btn btn-olive">Simpan Kegiatan</button>
           <button type="button" class="btn" id="cancelForm">Batal</button>
         </div>
       </form>
@@ -1163,12 +1201,12 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
     const ADMIN_SESSION_KEY = "gis_admin_role";
     // PERINGATAN KEAMANAN: PIN di sisi klien tetap bisa dilihat via DevTools.
     // Pindahkan validasi PIN/token ke doPost(e) pada Google Apps Script (Code.gs).
-    const MASTER_PIN = "11126";
-    const SECRETARY_PIN = "31126";
+    const PIN_KEY = "gis_admin_pin";
+    const getPin = () => { try { return sessionStorage.getItem(PIN_KEY) || ""; } catch (_) { return ""; } };
 
     const API_URL = "https://script.google.com/macros/s/AKfycby2tOcYZ4Fp1bUUKRRcahVAXm9oIrNHCuwmsF8-tGU0V0t6ppio9uF-90dY_wEobfCU/exec";
 
-    const VALID_DIVISIONS = ["BOD", "HRD", "E2A", "CMR", "AS", "MEDCOM"];
+    const VALID_DIVISIONS = ["BOD", "HRD", "E2A", "CMR", "AS", "MEDCOM", "GIS"];
     const VALID_STATUSES = ["scheduled", "done", "not_running", "postponed"];
 
     let syncEpoch = 0;
@@ -1221,6 +1259,83 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
     }
 
+
+    const CAT_UI = {
+      proker: { title: "Nama Proker", date: "Tanggal Pelaksanaan", pic: "Ketua Pelaksana / PIC", loc: "Tempat / Platform" },
+      rapat: { title: "Nama Rapat", date: "Tanggal", pic: "Pimpinan Rapat", loc: "Tempat / Link" },
+      penugasan: { title: "Nama Tugas / Acara", date: "Tenggat / Tanggal", pic: "PIC / Tim yang Ditunjuk", loc: "Tempat / Platform" },
+      undangan: { title: "Nama Acara", date: "Tanggal", pic: "Nama Delegasi", loc: "Lokasi" }
+    };
+    const CAT_FIELDS = {
+      proker: [],
+      rapat: [["jenis", "Jenis Rapat", ["Pleno", "Divisi", "BoD", "Insidental"]], ["jam", "Jam", "time"]],
+      penugasan: [["pemberi", "Pemberi Tugas (mis. Bu Gina / Pembina)"]],
+      undangan: [["instansi", "Instansi Pengundang"], ["surat", "Surat Tugas", ["Belum", "Sudah"]], ["hadir", "Status Kehadiran", ["Belum Dikonfirmasi", "Akan Hadir", "Hadir", "Tidak Hadir"]]]
+    };
+    const DOC_LABEL = { proker: "Dokumentasi", rapat: "Dokumentasi", penugasan: "Dokumentasi / Bukti", undangan: "Dokumentasi / Sertifikat" };
+
+    function cleanDetail(raw) {
+      const out = {};
+      if (raw && typeof raw === "object") for (const k in raw) out[k] = String(raw[k] ?? "").trim();
+      return out;
+    }
+
+    function renderCatFields(values = {}) {
+      const cat = document.getElementById("evtCategory").value;
+      const ui = CAT_UI[cat];
+      const divSel = document.getElementById("evtDivision");
+      divSel.querySelector('[value="GIS"]').disabled = cat !== "penugasan";
+      if (cat !== "penugasan" && divSel.value === "GIS") divSel.value = "BOD";
+      document.getElementById("lblTitle").textContent = ui.title;
+      document.getElementById("lbl_evtDate").textContent = ui.date;
+      document.getElementById("lbl_evtPic").textContent = ui.pic;
+      document.getElementById("lbl_evtLocation").textContent = ui.loc;
+      document.getElementById("evtBudget").parentElement.style.display = (cat === "proker" || cat === "penugasan") ? "" : "none";
+      document.getElementById("catFields").innerHTML = CAT_FIELDS[cat].map(([key, label, type]) => {
+        const v = escapeHtml(values[key] || "");
+        const control = Array.isArray(type)
+          ? `<select data-key="${key}">${type.map(o => `<option${o === values[key] ? " selected" : ""}>${o}</option>`).join("")}</select>`
+          : `<input type="${type || "text"}" data-key="${key}" value="${v}"${type === "number" ? ' min="0" max="100"' : ""} />`;
+        return `<div><label>${label}</label>${control}</div>`;
+      }).join("");
+    }
+
+    function readCatFields() {
+      const out = {};
+      document.querySelectorAll("#catFields [data-key]").forEach(el => { out[el.dataset.key] = el.value.trim(); });
+      return out;
+    }
+
+    const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    
+    function gcalUrl(ev) {
+      const next = new Date(ev.date + "T00:00:00");
+      next.setDate(next.getDate() + 1);
+      const q = new URLSearchParams({ action: "TEMPLATE", text: ev.title, dates: `${ev.date.replace(/-/g, "")}/${ymd(next).replace(/-/g, "")}`, details: ev.description || "", location: ev.location || "" });
+      return "https://calendar.google.com/calendar/render?" + q;
+    }
+
+    function renderCatDetail(ev) {
+      const cat = ev.category || "proker";
+      const d = ev.detail || {};
+      const extra = `<a class="btn" href="${escapeHtml(gcalUrl(ev))}" target="_blank" rel="noopener noreferrer">📅 Tambah ke Google Calendar</a>`;
+      let rows = CAT_FIELDS[cat].map(([key, label]) =>
+        `<div class="feedback-item" style="margin:0;"><strong>${label}:</strong> ${key === "linkDoc" ? renderLinkOrText(d[key]) : escapeHtml(d[key] || "-")}</div>`);
+      if (cat === "rapat") rows.push(`<div class="feedback-item" style="margin:0;"><strong>Status Notulensi:</strong> ${ev.notulensi_absensi ? "Selesai" : "Belum"}</div>`);
+      return `<div style="display:flex;flex-direction:column;gap:5px;margin:0 0 8px;font-size:0.82rem;"><strong>${CATEGORY_LABELS[cat]}</strong>${rows.join("")}${extra}</div>`;
+    }
+
+    let openDiv = "";
+
+    function renderDivCategories(list) {
+      return Object.keys(CATEGORY_LABELS).map(cat => {
+        const items = list.filter(e => (e.category || "proker") === cat);
+        const done = items.filter(e => e.status === "done").length;
+        const pct = items.length ? Math.round(done / items.length * 100) : 0;
+        return `<div class="div-bar-top" style="font-weight:400;"><span>${CATEGORY_LABELS[cat]}</span><span>${items.length ? `${done}/${items.length} (${pct}%)` : "Belum ada"}</span></div>`;
+      }).join("");
+    }
+
     function normalizeEvent(raw, strictDivision = false) {
       if (!raw || typeof raw !== "object") return null;
       const id = String(raw.id || "").trim();
@@ -1230,6 +1345,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       const rawDiv = String(raw.division || "").trim();
       if (strictDivision && !VALID_DIVISIONS.includes(rawDiv)) return null;
       const division = rawDiv || "BOD";
+      const category = VALID_CATEGORIES.includes(raw.category) ? raw.category : "proker";
       const status = VALID_STATUSES.includes(raw.status) ? raw.status : "scheduled";
       const feedbacks = Array.isArray(raw.feedbacks)
         ? raw.feedbacks
@@ -1259,7 +1375,9 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
         absensi: "",
         notulensi: "",
         dokumentasi: String(raw.dokumentasi ?? "").trim(),
-        feedbacks
+        feedbacks,
+        category,
+        detail: cleanDetail(raw.detail)
       };
     }
 
@@ -1271,19 +1389,14 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
     async function syncFromServer({ manual = false } = {}) {
       if (isSyncing || isSaving) return;
       if (hasPendingSync) {
-        if (!manual) {
-          setSyncBadge("error", "Belum terkirim (klik coba lagi)");
-          return;
-        }
-        if (!confirm("Ada perubahan lokal yang belum terkirim ke server. Buang perubahan lokal dan muat ulang dari server?")) {
-          return;
-        }
-        setPendingSync(false);
+        if (hasAnyAdmin()) return syncToServer();
+        setSyncBadge("error", "Login untuk mengirim perubahan");
+        return;
       }
 
       isSyncing = true;
       const startEpoch = syncEpoch;
-      setSyncBadge("saving", "Menyinkronkan...");
+      if (manual) setSyncBadge("saving", "Menyinkronkan...");
       try {
         const res = await fetch(`${API_URL}?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1296,19 +1409,32 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
           ? data
           : (data && Array.isArray(data.events) ? data.events : null);
 
-        if (startEpoch !== syncEpoch) return;
+        if (startEpoch !== syncEpoch || isSaving || hasPendingSync) return;
+        const store = (key, value) => {
+          const text = value && JSON.stringify(value);
+          if (!text || safeGetStorage(key) === text) return false;
+          safeSetStorage(key, text);
+          return true;
+        };
+        const newsChanged = store("gis_news_v1", data.news);
+        const socialChanged = store("gis_social_v1", data.socials);
+        if (newsChanged || socialChanged) renderExtras();
+        store(PROFILE_KEY, data.profiles);
 
-        if (serverEvents && serverEvents.length > 0) {
+        serverEmpty = Array.isArray(serverEvents) && serverEvents.length === 0;
+        if (serverEvents && serverEvents.length) {
           const normalized = serverEvents.map(item => normalizeEvent(item, false)).filter(Boolean);
-          if (normalized.length > 0) {
+          const changed = JSON.stringify(normalized) !== JSON.stringify(events.map(e => normalizeEvent(e, false)));
+          base = snapshot(normalized);
+          safeSetStorage(BASE_KEY, JSON.stringify(base));
+          if (changed) {
             events = normalized;
             safeSetStorage(STORAGE_KEY, JSON.stringify(events));
             renderCalendar();
             const dayModal = document.getElementById("dayModal");
-            const activeTag = document.activeElement ? document.activeElement.tagName : "";
-            if (currentOpenDate && dayModal.classList.contains("open") && activeTag !== "INPUT" && activeTag !== "TEXTAREA") {
-              openDayModal(currentOpenDate);
-            }
+            // Jangan muat ulang popup kalau sedang ada ketikan yang belum disimpan.
+            const typing = [...dayModal.querySelectorAll("input, textarea")].some(el => el === document.activeElement || el.value !== el.defaultValue);
+            if (currentOpenDate && dayModal.classList.contains("open") && !typing) openDayModal(currentOpenDate);
           }
         }
         setSyncBadge("ok", "Tersinkron");
@@ -1323,6 +1449,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
     }
 
     async function syncToServer() {
+      if (!hasAnyAdmin()) return;
       if (isSaving) {
         saveQueued = true;
         return;
@@ -1330,11 +1457,14 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       isSaving = true;
       saveQueued = false;
       setSyncBadge("saving", "Menyimpan...");
+      const ids = new Set(events.map(e => e.id));
+      const changes = events.filter(e => serverEmpty || base[e.id] !== sig(e)).map(e => normalizeEvent(e, false));
+      const deleted = Object.keys(base).filter(id => !ids.has(id));
       try {
         const res = await fetch(API_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ events })
+          body: JSON.stringify({ pin: getPin(), changes, deleted })
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const rawText = (await res.text()).trim();
@@ -1355,7 +1485,14 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
             }
           }
         }
-        setPendingSync(false);
+        changes.forEach(e => { base[e.id] = sig(e); });
+        deleted.forEach(id => { delete base[id]; });
+        safeSetStorage(BASE_KEY, JSON.stringify(base));
+        serverEmpty = false;
+        if (!saveQueued) {
+          setPendingSync(false);
+          setTimeout(syncFromServer, 0);
+        }
         setSyncBadge("ok", "Tersinkron");
       } catch (err) {
         console.warn("Gagal mengirim perubahan ke server:", err);
@@ -1368,7 +1505,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       }
     }
 
-    const INITIAL_EVENTS = [{"id": "hrd-1", "date": "2026-12-04", "division": "HRD", "title": "Sertijab & Milad GIS ke-5", "pic": "Maryam Hanifah", "location": "BEI Jawa Barat / Menyesuaikan", "budget": "-", "status": "scheduled", "description": "Serah terima jabatan simbolis dari pengurus lama ke pengurus baru periode 2026–2027, disertai pembekalan, upgrading pengurus, dan perayaan Milad GIS ke-5.", "notes": "", "feedbacks": []}, {"id": "hrd-2", "date": "2026-12-20", "division": "HRD", "title": "Rapat Kerja (Raker)", "pic": "Muhamad Yusuf Kawiliyan Sanjaya", "location": "Loka Coffee", "budget": "Rp300.000", "status": "scheduled", "description": "Penyusunan matriks program kerja seluruh departemen, penyelarasan visi misi, pembagian tugas, serta perumusan target dan prioritas satu periode kepengurusan.", "notes": "", "feedbacks": []}, {"id": "hrd-3", "date": "2027-01-15", "division": "HRD", "title": "Organization Signature Jacket", "pic": "Muhamad Yusuf Kawiliyan Sanjaya", "location": "Vendor Konveksi", "budget": "Rp6.750.000", "status": "scheduled", "description": "Pengadaan jaket resmi organisasi sebagai identitas kelembagaan dan simbol solidaritas seluruh pengurus aktif GIS (pelaksanaan bertahap Januari–Februari 2027, target 33 jaket).", "notes": "", "feedbacks": []}, {"id": "hrd-4", "date": "2027-03-20", "division": "HRD", "title": "Makrab x Bootcamp (Kolab CMR)", "pic": "Suci Rahmawati", "location": "Villa", "budget": "Rp4.656.000", "status": "scheduled", "description": "Kolaborasi HRD & CMR yang menggabungkan malam keakraban pengurus dengan pelatihan dan edukasi pasar modal dari pemateri eksternal (jadwal tentatif Maret/April 2027).", "notes": "", "feedbacks": []}, {"id": "hrd-5", "date": "2027-01-24", "division": "HRD", "title": "Fun Event (H+7 Proker Besar)", "pic": "Ketrin Rahel Assyifa", "location": "Menyesuaikan (Kampus / Kafe)", "budget": "Rp600.000", "status": "scheduled", "description": "Kegiatan nonformal refreshing (fun games, nobar, sharing santai, makan bersama) rutin setiap H+7 setelah proker besar selesai. Target kehadiran minimal 75% pengurus aktif.", "notes": "", "feedbacks": []}, {"id": "hrd-6", "date": "2027-08-25", "division": "HRD", "title": "Stand GIS PBAK 2027", "pic": "Suci Rahmawati", "location": "Kampus 1 UIN Sunan Gunung Djati Bandung", "budget": "Rp775.000", "status": "scheduled", "description": "Pembukaan stan 3 hari saat PBAK: edukasi dasar investasi syariah, pembukaan RDN di tempat, Wish Wall 'Mimpi Finansialku', dan sosialisasi IGDP kepada mahasiswa baru.", "notes": "", "feedbacks": []}, {"id": "hrd-7", "date": "2027-02-10", "division": "HRD", "title": "IGDP (Investment Gallery Development Program)", "pic": "Naifa Rania Hafiza & Oktria Ramadhani", "location": "Kampus & BEI Jakarta (Company Visit)", "budget": "Rp1.730.000", "status": "scheduled", "description": "Program pembelajaran pasar modal & kaderisasi dengan dua kategori: Umum (Company Visit ke BEI) dan Internship (mahasiswa FEBI 2026 & 2027). Target minimal 80 peserta.", "notes": "", "feedbacks": []}, {"id": "hrd-8", "date": "2027-10-23", "division": "HRD", "title": "Farewell Party, LPJ & Pemilihan Presedir", "pic": "Ketrin Rahel Assyifa", "location": "Menyesuaikan (Aula / Kafe / Villa)", "budget": "Rp4.000.000", "status": "scheduled", "description": "Agenda penutup periode: pemaparan & evaluasi LPJ tiap departemen, pemilihan Presiden Direktur periode berikutnya secara demokratis, serta Farewell Party apresiasi pengurus.", "notes": "", "feedbacks": []}, {"id": "hrd-9a", "date": "2027-05-15", "division": "HRD", "title": "GLAD (Pertengahan Periode)", "pic": "Naifa Rania Hafiza", "location": "Menyesuaikan", "budget": "Rp340.000 (total 2x)", "status": "scheduled", "description": "Apresiasi pengurus & departemen terbaik (bobot 50% poin kinerja, 25% penilaian HRD, 25% voting) untuk memotivasi seluruh pengurus aktif.", "notes": "", "feedbacks": []}, {"id": "hrd-9b", "date": "2027-10-16", "division": "HRD", "title": "GLAD (Akhir Periode)", "pic": "Naifa Rania Hafiza", "location": "Menyesuaikan", "budget": "Termasuk RAB GLAD", "status": "scheduled", "description": "Pemberian penghargaan Departemen Terbaik dan Pengurus Terbaik tahap akhir periode kepengurusan 2026–2027.", "notes": "", "feedbacks": []}, {"id": "hrd-10a", "date": "2027-03-15", "division": "HRD", "title": "Hear GIS Out (Q1)", "pic": "Muhamad Yusuf Kawiliyan Sanjaya", "location": "Online (Google Form Anonim)", "budget": "Rp0", "status": "scheduled", "description": "Media komunikasi anonim bagi pengurus untuk menyampaikan aspirasi, kritik, saran, atau kendala internal. Dilaksanakan tiap tanggal 15 di akhir kuartal.", "notes": "", "feedbacks": []}, {"id": "hrd-10b", "date": "2027-06-15", "division": "HRD", "title": "Hear GIS Out (Q2)", "pic": "Muhamad Yusuf Kawiliyan Sanjaya", "location": "Online (Google Form Anonim)", "budget": "Rp0", "status": "scheduled", "description": "Media komunikasi anonim bagi pengurus untuk menyampaikan aspirasi, kritik, saran, atau kendala internal (kuartal 2).", "notes": "", "feedbacks": []}, {"id": "hrd-10c", "date": "2027-09-15", "division": "HRD", "title": "Hear GIS Out (Q3)", "pic": "Muhamad Yusuf Kawiliyan Sanjaya", "location": "Online (Google Form Anonim)", "budget": "Rp0", "status": "scheduled", "description": "Media komunikasi anonim bagi pengurus untuk menyampaikan aspirasi, kritik, saran, atau kendala internal (kuartal 3).", "notes": "", "feedbacks": []}, {"id": "hrd-11", "date": "2027-01-04", "division": "HRD", "title": "GIS Schedule (Piket Harian)", "pic": "Oktria Ramadhani Sujana Saputri", "location": "Ruangan GIS, Kampus 2 UIN Bandung", "budget": "-", "status": "scheduled", "description": "Pengaturan jadwal piket harian agar ruangan GIS selalu terisi, bersih, rapi, dan aktif selama masa operasional kepengurusan 2026–2027.", "notes": "", "feedbacks": []}, {"id": "hrd-12", "date": "2027-01-08", "division": "HRD", "title": "Staff Monitoring (Rutin Mingguan)", "pic": "Maryam Hanifah", "location": "Internal GIS", "budget": "-", "status": "scheduled", "description": "Pemantauan rutin mingguan atas kehadiran, progres tugas, keaktifan, dan disiplin staf. Hasil direkap secara transparan dalam tabel akumulasi poin.", "notes": "", "feedbacks": []}, {"id": "hrd-13a", "date": "2027-05-29", "division": "HRD", "title": "Evaluasi Semester 1", "pic": "Maryam Hanifah", "location": "Internal GIS", "budget": "-", "status": "scheduled", "description": "Peninjauan capaian proker, kinerja pengurus, identifikasi kendala tiap divisi, dan rekomendasi perbaikan untuk semester berikutnya (dilaksanakan per 6 bulan).", "notes": "", "feedbacks": []}, {"id": "hrd-13b", "date": "2027-10-09", "division": "HRD", "title": "Evaluasi Semester 2", "pic": "Maryam Hanifah", "location": "Internal GIS", "budget": "-", "status": "scheduled", "description": "Evaluasi akhir kepengurusan terhadap seluruh program kerja, tanggung jawab pengurus, dan efektivitas koordinasi antar-divisi.", "notes": "", "feedbacks": []}, {"id": "cmr-1", "date": "2027-01-05", "division": "CMR", "title": "Market Review (Daily Recap)", "pic": "Army", "location": "WhatsApp (Senin–Jumat)", "budget": "-", "status": "scheduled", "description": "Rangkuman kondisi market harian setelah penutupan perdagangan BEI (indeks, aktivitas transaksi, saham pilihan, dan sentimen pasar) setiap hari bursa.", "notes": "", "feedbacks": []}, {"id": "cmr-2", "date": "2027-01-09", "division": "CMR", "title": "Weekly Report & Research Corner", "pic": "Army", "location": "Media Digital GIS (Mingguan)", "budget": "-", "status": "scheduled", "description": "Gabungan statistik perdagangan mingguan resmi BEI dan analisis/insight CMR (Equity Brief) mengenai fenomena pasar, ekonomi, atau emiten tertentu.", "notes": "", "feedbacks": []}, {"id": "cmr-3", "date": "2027-01-18", "division": "CMR", "title": "Unboxing IPO", "pic": "Nazril", "location": "Media Digital GIS (Menyesuaikan Jadwal IPO)", "budget": "-", "status": "scheduled", "description": "Ulasan ringkas emiten yang baru IPO (khususnya saham syariah): profil perusahaan, prospektus, sektor, harga penawaran, underwriter, dan potensi performa.", "notes": "", "feedbacks": []}, {"id": "cmr-4", "date": "2027-02-14", "division": "CMR", "title": "Stock Battle", "pic": "Aden", "location": "Instagram & Media Digital GIS", "budget": "-", "status": "scheduled", "description": "Analisis komparatif dua emiten satu sektor menggunakan indikator fundamental dan valuasi (ROA, ROE, ROI, PBV, dll.) secara berkala.", "notes": "", "feedbacks": []}, {"id": "cmr-5", "date": "2027-01-22", "division": "CMR", "title": "Market News Insight", "pic": "Aden", "location": "Instagram (Insidental)", "budget": "-", "status": "scheduled", "description": "Ringkasan isu & berita ekonomi/pasar modal penting beserta analisis dampak dan implikasinya terhadap pergerakan pasar, khususnya saham syariah.", "notes": "", "feedbacks": []}, {"id": "cmr-6", "date": "2027-01-30", "division": "CMR", "title": "Monthly Meeting (Monthly Report)", "pic": "Nazril", "location": "Online Meeting (1x/Bulan)", "budget": "-", "status": "scheduled", "description": "Diskusi, sharing, dan konsultasi bulanan bersama pengurus & nasabah GIS membahas perkembangan indeks, saham syariah, dan sentimen pasar 1 bulan terakhir.", "notes": "", "feedbacks": []}, {"id": "cmr-7", "date": "2027-02-06", "division": "CMR", "title": "Market 101 & Corporate Action Edition", "pic": "Gifari", "location": "Instagram & Media Digital GIS", "budget": "-", "status": "scheduled", "description": "Edukasi istilah teknis & aturan BEI (suspend, UMA, FCA, auto rejection) plus rubrik 3-slide Corporate Action (Calendar, Edukasi, Case Study).", "notes": "", "feedbacks": []}, {"id": "cmr-8", "date": "2027-03-06", "division": "CMR", "title": "Market Development Program", "pic": "Tim CMR", "location": "Menyesuaikan (1x/Periode)", "budget": "Menyesuaikan", "status": "scheduled", "description": "Kelas terstruktur dan studi kasus bagi seluruh pengurus GIS untuk memperdalam mekanisme perdagangan, analisis fundamental/teknikal dasar, dan regulasi pasar.", "notes": "", "feedbacks": []}, {"id": "cmr-9", "date": "2027-01-25", "division": "CMR", "title": "Equity Snapshot", "pic": "Laila", "location": "Grup, Instagram (QR), LinkedIn (1x/Bulan)", "budget": "-", "status": "scheduled", "description": "Riset emiten ringkas internal CMR bulanan mencakup model bisnis, kondisi industri, kinerja keuangan, valuasi, risiko, dan insight berbasis data kredibel.", "notes": "", "feedbacks": []}, {"id": "cmr-10", "date": "2027-04-17", "division": "CMR", "title": "CORE (Collaborative Equity Research)", "pic": "Laila & Gifari", "location": "LinkedIn, Instagram & Forum Nasabah", "budget": "Rp300.000 (hadiah)", "status": "scheduled", "description": "Lomba penyusunan paper Equity Research kolaboratif lintas departemen (5 tim, tiap tim didampingi 1 SDM CMR) yang di-review juri dan dipublikasikan.", "notes": "", "feedbacks": []}, {"id": "e2a-1", "date": "2027-10-18", "division": "E2A", "title": "Go to IDX", "pic": "Naufal & Adit", "location": "Kantor Pusat BEI (IDX) Jakarta", "budget": "Rp8.025.000", "status": "scheduled", "description": "Kunjungan edukatif pengurus, mahasiswa UIN Bandung, dan peserta GIS Internship ke Kantor Pusat BEI untuk wawasan langsung industri pasar modal.", "notes": "", "feedbacks": []}, {"id": "e2a-2a", "date": "2027-02-27", "division": "E2A", "title": "Capital Masterclass #1", "pic": "Nisa Elvania", "location": "Online (Google Meet / Zoom)", "budget": "Rp0", "status": "scheduled", "description": "Webinar bulanan (seri 1 dari 4) bersama pemateri eksternal membahas analisa sektor, saham blue chip/konglomerat, serta dasar obligasi & reksadana.", "notes": "", "feedbacks": []}, {"id": "e2a-2b", "date": "2027-03-27", "division": "E2A", "title": "Capital Masterclass #2", "pic": "Nisa Elvania", "location": "Online (Google Meet / Zoom)", "budget": "Rp0", "status": "scheduled", "description": "Webinar bulanan (seri 2 dari 4) bersama pemateri eksternal untuk memperdalam literasi instrumen investasi bagi pengurus dan nasabah GIS.", "notes": "", "feedbacks": []}, {"id": "e2a-2c", "date": "2027-04-24", "division": "E2A", "title": "Capital Masterclass #3", "pic": "Nisa Elvania", "location": "Online (Google Meet / Zoom)", "budget": "Rp0", "status": "scheduled", "description": "Webinar bulanan (seri 3 dari 4) bersama pemateri eksternal terkait analisa sektor dan strategi investasi pasar modal.", "notes": "", "feedbacks": []}, {"id": "e2a-2d", "date": "2027-05-22", "division": "E2A", "title": "Capital Masterclass #4", "pic": "Nisa Elvania", "location": "Online (Google Meet / Zoom)", "budget": "Rp0", "status": "scheduled", "description": "Webinar bulanan (seri 4 dari 4) bersama pemateri eksternal penutup rangkaian Capital Masterclass.", "notes": "", "feedbacks": []}, {"id": "e2a-3", "date": "2027-04-10", "division": "E2A", "title": "Studi Banding", "pic": "Roviyatul Qudsi", "location": "Galeri Investasi Perguruan Tinggi Tujuan", "budget": "Rp82.000 (plakat & sertifikat)", "status": "scheduled", "description": "Kunjungan antar Galeri Investasi untuk bertukar gagasan, sharing session antar-divisi, memperluas relasi, dan mendorong kolaborasi organisasi.", "notes": "", "feedbacks": []}, {"id": "e2a-4", "date": "2027-02-20", "division": "E2A", "title": "Gathering Alumni (Buka Bersama)", "pic": "Nazla Siti Kulsum", "location": "Majas Space & Resto (Menyesuaikan)", "budget": "Rp1.845.000", "status": "scheduled", "description": "Buka puasa bersama dan silaturahmi pengurus aktif dengan alumni GIS untuk menjaga komunikasi serta jejaring organisasi. (Di PDF tertulis 20 Feb 2026; disesuaikan ke periode 2026–2027).", "notes": "", "feedbacks": []}, {"id": "e2a-5", "date": "2027-05-08", "division": "E2A", "title": "SPM (Sekolah Pasar Modal)", "pic": "Najwa Salsabilah Sugiharti", "location": "IDX Jawa Barat", "budget": "Rp216.000", "status": "scheduled", "description": "Program learning by doing bersama BEI Jawa Barat khusus mahasiswa FEBI semester 1–5 agar memahami dan siap praktik investasi pasar modal syariah.", "notes": "", "feedbacks": []}, {"id": "as-1", "date": "2027-01-12", "division": "AS", "title": "Investor Onboarding", "pic": "Agung Darojat", "location": "Kanal Pendaftaran Resmi KISI", "budget": "-", "status": "scheduled", "description": "Pendampingan calon nasabah membuka rekening investasi melalui mitra sekuritas KISI hingga akun berhasil diaktifkan serta pengenalan kanal layanan AS.", "notes": "", "feedbacks": []}, {"id": "as-2", "date": "2027-01-28", "division": "AS", "title": "Data Governance", "pic": "Rafi Hadi Satya", "location": "Internal Divisi AS", "budget": "-", "status": "scheduled", "description": "Pengelolaan database nasabah, administrasi divisi AS, pemantauan progres pekerjaan anggota, dan penyusunan laporan bulanan secara rapi dan akurat.", "notes": "", "feedbacks": []}, {"id": "as-3", "date": "2027-02-04", "division": "AS", "title": "Client Relationship Team (CRT)", "pic": "Moh Rizki; Hafiyya Nailul Fadhla; Siti Liana Maryam", "location": "Kanal Layanan & Digital Service Center", "budget": "Rp70.000 (2 SIM Card)", "status": "scheduled", "description": "Layanan nasabah terpadu melalui 3 sub-fungsi: Client Care (kendala & VOI), Investor Engagement (follow-up & partisipasi), dan Digital Service (panduan iKISI).", "notes": "", "feedbacks": []}, {"id": "as-4", "date": "2027-08-26", "division": "AS", "title": "GIS Outreach", "pic": "Muhammad Aby Sholih Janaki D", "location": "Booth Kampus / Momentum PBAK", "budget": "Rp600.000 (doorprize)", "status": "scheduled", "description": "Pengenalan dan sosialisasi layanan GIS serta pasar modal syariah langsung melalui booth kampus untuk menjaring calon nasabah potensial.", "notes": "", "feedbacks": []}, {"id": "mc-1", "date": "2027-08-14", "division": "MEDCOM", "title": "Lomba Video Edukasi 'Pasar Modal'", "pic": "Aulia & Sofha", "location": "Online / Mahasiswa FEBI (non-pengurus)", "budget": "Rp300.000", "status": "scheduled", "description": "Kompetisi pembuatan video edukasi kreatif bertema pasar modal dan literasi keuangan untuk meningkatkan kesadaran investasi generasi muda.", "notes": "", "feedbacks": []}, {"id": "mc-2", "date": "2027-01-10", "division": "MEDCOM", "title": "Design Weekly Update", "pic": "Bilqis & Bunga", "location": "Feed Instagram (Tiap Weekend)", "budget": "-", "status": "scheduled", "description": "Pembuatan desain visual mingguan untuk publikasi rutin Weekly Update dari Departemen CMR agar data market lebih mudah dipahami.", "notes": "", "feedbacks": []}, {"id": "mc-3", "date": "2027-01-11", "division": "MEDCOM", "title": "Desain Weekly Meeting", "pic": "Reza & Dzikrul", "location": "Feed & Story Instagram (1x/Minggu)", "budget": "-", "status": "scheduled", "description": "Publikasi desain rekap rutin hasil Weekly Meeting dalam bentuk postingan feed Instagram dan dokumentasi story.", "notes": "", "feedbacks": []}, {"id": "mc-4", "date": "2027-08-17", "division": "MEDCOM", "title": "Ucapan Hari Besar Nasional", "pic": "Reza", "location": "Feed Instagram (Momentum)", "budget": "-", "status": "scheduled", "description": "Publikasi konten visual kreatif dan edukatif untuk memperingati hari-hari besar nasional.", "notes": "", "feedbacks": []}, {"id": "mc-5", "date": "2027-06-20", "division": "MEDCOM", "title": "GIS Appreciation", "pic": "Dzikrul", "location": "Feed Instagram (Momentum)", "budget": "-", "status": "scheduled", "description": "Konten apresiasi atas prestasi dan pencapaian yang diraih oleh pengurus GIS selama masa kepengurusan.", "notes": "", "feedbacks": []}, {"id": "mc-6", "date": "2027-01-16", "division": "MEDCOM", "title": "Q&A / Polling Box / Quiz", "pic": "Bilqis", "location": "Story Instagram (Harian Menyesuaikan)", "budget": "-", "status": "scheduled", "description": "Interaksi edukatif harian melalui fitur interaktif Instagram seputar pasar modal, investasi, dan literasi keuangan.", "notes": "", "feedbacks": []}, {"id": "mc-7", "date": "2027-01-23", "division": "MEDCOM", "title": "Konten Reels, TikTok & YouTube", "pic": "Bunga", "location": "IG Reels, TikTok (1x/Minggu) & YouTube (1x/Bulan)", "budget": "-", "status": "scheduled", "description": "Produksi konten audiovisual edukatif dan hiburan (video pendek mingguan serta drama YouTube bulanan) seputar pasar modal dan kegiatan GIS.", "notes": "", "feedbacks": []}];
+    const INITIAL_EVENTS = [{"id":"hrd-1","date":"2026-12-04","division":"HRD","status":"done","title":"Sertijab & Milad GIS ke-5","pic":"Maryam Hanifah","location":"BEI Jawa Barat / Menyesuaikan","budget":"-","description":"Serah terima jabatan simbolis dari pengurus lama ke pengurus baru periode 2026–2027, disertai pembekalan, upgrading pengurus, dan perayaan Milad GIS ke-5.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-2","date":"2026-12-20","division":"HRD","status":"done","title":"Rapat Kerja (Raker)","pic":"Muhamad Yusuf Kawiliyan Sanjaya","location":"Loka Coffee","budget":"300000","description":"Penyusunan matriks program kerja seluruh departemen, penyelarasan visi misi, pembagian tugas, serta perumusan target dan prioritas satu periode kepengurusan.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-3","date":"2027-01-15","division":"HRD","status":"scheduled","title":"Organization Signature Jacket","pic":"Muhamad Yusuf Kawiliyan Sanjaya","location":"Vendor Konveksi","budget":"6750000","description":"Pengadaan jaket resmi organisasi sebagai identitas kelembagaan dan simbol solidaritas seluruh pengurus aktif GIS (pelaksanaan bertahap Januari–Februari 2027, target 33 jaket).","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-4","date":"2027-03-20","division":"HRD","status":"scheduled","title":"Makrab x Bootcamp (Kolab CMR)","pic":"Suci Rahmawati","location":"Villa","budget":"4656000","description":"Kolaborasi HRD & CMR yang menggabungkan malam keakraban pengurus dengan pelatihan dan edukasi pasar modal dari pemateri eksternal (jadwal tentatif Maret/April 2027).","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-5","date":"2027-01-24","division":"HRD","status":"scheduled","title":"Fun Event (H+7 Proker Besar)","pic":"Ketrin Rahel Assyifa","location":"Menyesuaikan (Kampus / Kafe)","budget":"600000","description":"Kegiatan nonformal refreshing (fun games, nobar, sharing santai, makan bersama) rutin setiap H+7 setelah proker besar selesai. Target kehadiran minimal 75% pengurus aktif.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-6","date":"2027-08-25","division":"HRD","status":"scheduled","title":"Stand GIS PBAK 2027","pic":"Suci Rahmawati","location":"Kampus 1 UIN Sunan Gunung Djati Bandung","budget":"775000","description":"Pembukaan stan 3 hari saat PBAK: edukasi dasar investasi syariah, pembukaan RDN di tempat, Wish Wall 'Mimpi Finansialku', dan sosialisasi IGDP kepada mahasiswa baru.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-7","date":"2027-02-10","division":"HRD","status":"scheduled","title":"IGDP (Investment Gallery Development Program)","pic":"Naifa Rania Hafiza & Oktria Ramadhani","location":"Kampus & BEI Jakarta (Company Visit)","budget":"1730000","description":"Program pembelajaran pasar modal & kaderisasi dengan dua kategori: Umum (Company Visit ke BEI) dan Internship (mahasiswa FEBI 2026 & 2027). Target minimal 80 peserta.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-8","date":"2027-10-23","division":"HRD","status":"scheduled","title":"Farewell Party, LPJ & Pemilihan Presedir","pic":"Ketrin Rahel Assyifa","location":"Menyesuaikan (Aula / Kafe / Villa)","budget":"4000000","description":"Agenda penutup periode: pemaparan & evaluasi LPJ tiap departemen, pemilihan Presiden Direktur periode berikutnya secara demokratis, serta Farewell Party apresiasi pengurus.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-9a","date":"2027-05-15","division":"HRD","status":"scheduled","title":"GLAD (Pertengahan Periode)","pic":"Naifa Rania Hafiza","location":"Menyesuaikan","budget":"Rp340.000 (total 2x)","description":"Apresiasi pengurus & departemen terbaik (bobot 50% poin kinerja, 25% penilaian HRD, 25% voting) untuk memotivasi seluruh pengurus aktif.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-9b","date":"2027-10-16","division":"HRD","status":"scheduled","title":"GLAD (Akhir Periode)","pic":"Naifa Rania Hafiza","location":"Menyesuaikan","budget":"Termasuk RAB GLAD","description":"Pemberian penghargaan Departemen Terbaik dan Pengurus Terbaik tahap akhir periode kepengurusan 2026–2027.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-10a","date":"2027-03-15","division":"HRD","status":"scheduled","title":"Hear GIS Out (Q1)","pic":"Muhamad Yusuf Kawiliyan Sanjaya","location":"Online (Google Form Anonim)","budget":"0","description":"Media komunikasi anonim bagi pengurus untuk menyampaikan aspirasi, kritik, saran, atau kendala internal. Dilaksanakan tiap tanggal 15 di akhir kuartal.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-10b","date":"2027-06-15","division":"HRD","status":"scheduled","title":"Hear GIS Out (Q2)","pic":"Muhamad Yusuf Kawiliyan Sanjaya","location":"Online (Google Form Anonim)","budget":"0","description":"Media komunikasi anonim bagi pengurus untuk menyampaikan aspirasi, kritik, saran, atau kendala internal (kuartal 2).","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-10c","date":"2027-09-15","division":"HRD","status":"scheduled","title":"Hear GIS Out (Q3)","pic":"Muhamad Yusuf Kawiliyan Sanjaya","location":"Online (Google Form Anonim)","budget":"0","description":"Media komunikasi anonim bagi pengurus untuk menyampaikan aspirasi, kritik, saran, atau kendala internal (kuartal 3).","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-11","date":"2027-01-04","division":"HRD","status":"scheduled","title":"GIS Schedule (Piket Harian)","pic":"Oktria Ramadhani Sujana Saputri","location":"Ruangan GIS, Kampus 2 UIN Bandung","budget":"-","description":"Pengaturan jadwal piket harian agar ruangan GIS selalu terisi, bersih, rapi, dan aktif selama masa operasional kepengurusan 2026–2027.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-12","date":"2027-01-08","division":"HRD","status":"scheduled","title":"Staff Monitoring (Rutin Mingguan)","pic":"Maryam Hanifah","location":"Internal GIS","budget":"-","description":"Pemantauan rutin mingguan atas kehadiran, progres tugas, keaktifan, dan disiplin staf. Hasil direkap secara transparan dalam tabel akumulasi poin.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-13a","date":"2027-05-29","division":"HRD","status":"scheduled","title":"Evaluasi Semester 1","pic":"Maryam Hanifah","location":"Internal GIS","budget":"-","description":"Peninjauan capaian proker, kinerja pengurus, identifikasi kendala tiap divisi, dan rekomendasi perbaikan untuk semester berikutnya (dilaksanakan per 6 bulan).","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"hrd-13b","date":"2027-10-09","division":"HRD","status":"scheduled","title":"Evaluasi Semester 2","pic":"Maryam Hanifah","location":"Internal GIS","budget":"-","description":"Evaluasi akhir kepengurusan terhadap seluruh program kerja, tanggung jawab pengurus, dan efektivitas koordinasi antar-divisi.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"cmr-1","date":"2027-01-05","division":"CMR","status":"scheduled","title":"Market Review (Daily Recap)","pic":"Army","location":"WhatsApp (Senin–Jumat)","budget":"-","description":"Rangkuman kondisi market harian setelah penutupan perdagangan BEI (indeks, aktivitas transaksi, saham pilihan, dan sentimen pasar) setiap hari bursa.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"cmr-2","date":"2027-01-09","division":"CMR","status":"scheduled","title":"Weekly Report & Research Corner","pic":"Army","location":"Media Digital GIS (Mingguan)","budget":"-","description":"Gabungan statistik perdagangan mingguan resmi BEI dan analisis/insight CMR (Equity Brief) mengenai fenomena pasar, ekonomi, atau emiten tertentu.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"cmr-3","date":"2027-01-18","division":"CMR","status":"scheduled","title":"Unboxing IPO","pic":"Nazril","location":"Media Digital GIS (Menyesuaikan Jadwal IPO)","budget":"-","description":"Ulasan ringkas emiten yang baru IPO (khususnya saham syariah): profil perusahaan, prospektus, sektor, harga penawaran, underwriter, dan potensi performa.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"cmr-4","date":"2027-02-14","division":"CMR","status":"scheduled","title":"Stock Battle","pic":"Aden","location":"Instagram & Media Digital GIS","budget":"-","description":"Analisis komparatif dua emiten satu sektor menggunakan indikator fundamental dan valuasi (ROA, ROE, ROI, PBV, dll.) secara berkala.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"cmr-5","date":"2027-01-22","division":"CMR","status":"scheduled","title":"Market News Insight","pic":"Aden","location":"Instagram (Insidental)","budget":"-","description":"Ringkasan isu & berita ekonomi/pasar modal penting beserta analisis dampak dan implikasinya terhadap pergerakan pasar, khususnya saham syariah.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"cmr-6","date":"2027-01-30","division":"CMR","status":"scheduled","title":"Monthly Meeting (Monthly Report)","pic":"Nazril","location":"Online Meeting (1x/Bulan)","budget":"-","description":"Diskusi, sharing, dan konsultasi bulanan bersama pengurus & nasabah GIS membahas perkembangan indeks, saham syariah, dan sentimen pasar 1 bulan terakhir.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"cmr-7","date":"2027-02-06","division":"CMR","status":"scheduled","title":"Market 101 & Corporate Action Edition","pic":"Gifari","location":"Instagram & Media Digital GIS","budget":"-","description":"Edukasi istilah teknis & aturan BEI (suspend, UMA, FCA, auto rejection) plus rubrik 3-slide Corporate Action (Calendar, Edukasi, Case Study).","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"cmr-8","date":"2027-03-06","division":"CMR","status":"scheduled","title":"Market Development Program","pic":"Tim CMR","location":"Menyesuaikan (1x/Periode)","budget":"Menyesuaikan","description":"Kelas terstruktur dan studi kasus bagi seluruh pengurus GIS untuk memperdalam mekanisme perdagangan, analisis fundamental/teknikal dasar, dan regulasi pasar.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"cmr-9","date":"2027-01-25","division":"CMR","status":"scheduled","title":"Equity Snapshot","pic":"Laila","location":"Grup, Instagram (QR), LinkedIn (1x/Bulan)","budget":"-","description":"Riset emiten ringkas internal CMR bulanan mencakup model bisnis, kondisi industri, kinerja keuangan, valuasi, risiko, dan insight berbasis data kredibel.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"cmr-10","date":"2027-04-17","division":"CMR","status":"scheduled","title":"CORE (Collaborative Equity Research)","pic":"Laila & Gifari","location":"LinkedIn, Instagram & Forum Nasabah","budget":"Rp300.000 (hadiah)","description":"Lomba penyusunan paper Equity Research kolaboratif lintas departemen (5 tim, tiap tim didampingi 1 SDM CMR) yang di-review juri dan dipublikasikan.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"e2a-1","date":"2027-10-18","division":"E2A","status":"scheduled","title":"Go to IDX","pic":"Naufal & Adit","location":"Kantor Pusat BEI (IDX) Jakarta","budget":"8025000","description":"Kunjungan edukatif pengurus, mahasiswa UIN Bandung, dan peserta GIS Internship ke Kantor Pusat BEI untuk wawasan langsung industri pasar modal.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"e2a-2a","date":"2027-02-27","division":"E2A","status":"scheduled","title":"Capital Masterclass #1","pic":"Nisa Elvania","location":"Online (Google Meet / Zoom)","budget":"0","description":"Webinar bulanan (seri 1 dari 4) bersama pemateri eksternal membahas analisa sektor, saham blue chip/konglomerat, serta dasar obligasi & reksadana.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"e2a-2b","date":"2027-03-27","division":"E2A","status":"scheduled","title":"Capital Masterclass #2","pic":"Nisa Elvania","location":"Online (Google Meet / Zoom)","budget":"0","description":"Webinar bulanan (seri 2 dari 4) bersama pemateri eksternal untuk memperdalam literasi instrumen investasi bagi pengurus dan nasabah GIS.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"e2a-2c","date":"2027-04-24","division":"E2A","status":"scheduled","title":"Capital Masterclass #3","pic":"Nisa Elvania","location":"Online (Google Meet / Zoom)","budget":"0","description":"Webinar bulanan (seri 3 dari 4) bersama pemateri eksternal terkait analisa sektor dan strategi investasi pasar modal.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"e2a-2d","date":"2027-05-22","division":"E2A","status":"scheduled","title":"Capital Masterclass #4","pic":"Nisa Elvania","location":"Online (Google Meet / Zoom)","budget":"0","description":"Webinar bulanan (seri 4 dari 4) bersama pemateri eksternal penutup rangkaian Capital Masterclass.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"e2a-3","date":"2027-04-10","division":"E2A","status":"scheduled","title":"Studi Banding","pic":"Roviyatul Qudsi","location":"Galeri Investasi Perguruan Tinggi Tujuan","budget":"Rp82.000 (plakat & sertifikat)","description":"Kunjungan antar Galeri Investasi untuk bertukar gagasan, sharing session antar-divisi, memperluas relasi, dan mendorong kolaborasi organisasi.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"e2a-4","date":"2027-02-20","division":"E2A","status":"scheduled","title":"Gathering Alumni (Buka Bersama)","pic":"Nazla Siti Kulsum","location":"Majas Space & Resto (Menyesuaikan)","budget":"1845000","description":"Buka puasa bersama dan silaturahmi pengurus aktif dengan alumni GIS untuk menjaga komunikasi serta jejaring organisasi. (Di PDF tertulis 20 Feb 2026; disesuaikan ke periode 2026–2027).","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"e2a-5","date":"2027-05-08","division":"E2A","status":"scheduled","title":"SPM (Sekolah Pasar Modal)","pic":"Najwa Salsabilah Sugiharti","location":"IDX Jawa Barat","budget":"216000","description":"Program learning by doing bersama BEI Jawa Barat khusus mahasiswa FEBI semester 1–5 agar memahami dan siap praktik investasi pasar modal syariah.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"as-1","date":"2027-01-12","division":"AS","status":"scheduled","title":"Investor Onboarding","pic":"Agung Darojat","location":"Kanal Pendaftaran Resmi KISI","budget":"-","description":"Pendampingan calon nasabah membuka rekening investasi melalui mitra sekuritas KISI hingga akun berhasil diaktifkan serta pengenalan kanal layanan AS.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"as-2","date":"2027-01-28","division":"AS","status":"scheduled","title":"Data Governance","pic":"Rafi Hadi Satya","location":"Internal Divisi AS","budget":"-","description":"Pengelolaan database nasabah, administrasi divisi AS, pemantauan progres pekerjaan anggota, dan penyusunan laporan bulanan secara rapi dan akurat.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"as-3","date":"2027-02-04","division":"AS","status":"scheduled","title":"Client Relationship Team (CRT)","pic":"Moh Rizki; Hafiyya Nailul Fadhla; Siti Liana Maryam","location":"Kanal Layanan & Digital Service Center","budget":"Rp70.000 (2 SIM Card)","description":"Layanan nasabah terpadu melalui 3 sub-fungsi: Client Care (kendala & VOI), Investor Engagement (follow-up & partisipasi), dan Digital Service (panduan iKISI).","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"as-4","date":"2027-08-26","division":"AS","status":"scheduled","title":"GIS Outreach","pic":"Muhammad Aby Sholih Janaki D","location":"Booth Kampus / Momentum PBAK","budget":"Rp600.000 (doorprize)","description":"Pengenalan dan sosialisasi layanan GIS serta pasar modal syariah langsung melalui booth kampus untuk menjaring calon nasabah potensial.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"mc-1","date":"2027-08-14","division":"MEDCOM","status":"scheduled","title":"Lomba Video Edukasi 'Pasar Modal'","pic":"Aulia & Sofha","location":"Online / Mahasiswa FEBI (non-pengurus)","budget":"300000","description":"Kompetisi pembuatan video edukasi kreatif bertema pasar modal dan literasi keuangan untuk meningkatkan kesadaran investasi generasi muda.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"mc-2","date":"2027-01-10","division":"MEDCOM","status":"scheduled","title":"Design Weekly Update","pic":"Bilqis & Bunga","location":"Feed Instagram (Tiap Weekend)","budget":"-","description":"Pembuatan desain visual mingguan untuk publikasi rutin Weekly Update dari Departemen CMR agar data market lebih mudah dipahami.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"mc-3","date":"2027-01-11","division":"MEDCOM","status":"scheduled","title":"Desain Weekly Meeting","pic":"Reza & Dzikrul","location":"Feed & Story Instagram (1x/Minggu)","budget":"-","description":"Publikasi desain rekap rutin hasil Weekly Meeting dalam bentuk postingan feed Instagram dan dokumentasi story.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"mc-4","date":"2027-08-17","division":"MEDCOM","status":"scheduled","title":"Ucapan Hari Besar Nasional","pic":"Reza","location":"Feed Instagram (Momentum)","budget":"-","description":"Publikasi konten visual kreatif dan edukatif untuk memperingati hari-hari besar nasional.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"mc-5","date":"2027-06-20","division":"MEDCOM","status":"scheduled","title":"GIS Appreciation","pic":"Dzikrul","location":"Feed Instagram (Momentum)","budget":"-","description":"Konten apresiasi atas prestasi dan pencapaian yang diraih oleh pengurus GIS selama masa kepengurusan.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"mc-6","date":"2027-01-16","division":"MEDCOM","status":"scheduled","title":"Q&A / Polling Box / Quiz","pic":"Bilqis","location":"Story Instagram (Harian Menyesuaikan)","budget":"-","description":"Interaksi edukatif harian melalui fitur interaktif Instagram seputar pasar modal, investasi, dan literasi keuangan.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"mc-7","date":"2027-01-23","division":"MEDCOM","status":"scheduled","title":"Konten Reels, TikTok & YouTube","pic":"Bunga","location":"IG Reels, TikTok (1x/Minggu) & YouTube (1x/Bulan)","budget":"-","description":"Produksi konten audiovisual edukatif dan hiburan (video pendek mingguan serta drama YouTube bulanan) seputar pasar modal dan kegiatan GIS.","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"evt-1798565205138-cwt4","date":"2026-12-28","division":"BOD","status":"done","title":"Realisasi RDIS","pic":"Hanin & Fajar","location":"Online","budget":"0","description":"","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[{"author":"ujang","text":"tes","at":"30/12/2026"}]},{"id":"evt-1798565226939-v9k1","date":"2026-12-02","division":"BOD","status":"done","title":"Rakes 2 (Progres Sertijab)","pic":"Hanin & Fajar","location":"Online","budget":"-","description":"","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"evt-1798565290023-8w5l","date":"2026-11-22","division":"BOD","status":"done","title":"Rapim 3 (Staffing Anggota GIS)","pic":"Hanin & Fajar","location":"Paragraph Cafe","budget":"-","description":"","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"evt-1798566415455-cf5l","date":"2026-11-03","division":"BOD","status":"done","title":"Rapat BOD","pic":"Hanin & Fajar","location":"Warmindo Slaku","budget":"-","description":"","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"evt-1798567864995-j3mj","date":"2026-11-06","division":"BOD","status":"done","title":"Rapim 1","pic":"Hanin & Fajar","location":"Cafe Yayank","budget":"-","description":"","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"evt-1798568559164-e8he","date":"2026-11-28","division":"BOD","status":"done","title":"First Meet & Rakes 1 Sertijab","pic":"Hanin & Fajar","location":"Demoss CAFE","budget":"-","description":"","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"evt-1798569041364-vwdr","date":"2026-12-15","division":"BOD","status":"done","title":"Rapim 4","pic":"Hanin & Fajar","location":"Cafe Yayank","budget":"-","description":"","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"evt-1798569067215-uk2w","date":"2026-11-18","division":"BOD","status":"done","title":"Rapim 2","pic":"Hanin & Fajar","location":"Cafe Yayank","budget":"-","description":"","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]},{"id":"evt-1798601754772-6b7h","date":"2026-12-30","division":"BOD","status":"scheduled","title":"tes","pic":"","location":"","budget":"","description":"","notes":"","notulensi_absensi":"","absensi":"","notulensi":"","dokumentasi":"","feedbacks":[]}];
 
     const PERIOD_MONTHS = [
       { y: 2026, m: 10, label: "November 2026" },
@@ -1386,7 +1523,15 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       { y: 2027, m: 10, label: "November 2027" }
     ];
 
-    const DIV_COLORS = {
+    const VALID_CATEGORIES = ["proker", "rapat", "penugasan", "undangan"];
+    const CATEGORY_LABELS = {
+      proker: "Proker Inti",
+      rapat: "Rapat",
+      penugasan: "Penugasan",
+      undangan: "Undangan / Delegasi"
+    };
+
+    const DIV_COLORS = { GIS: "#4B0020",
       BOD: "#1B2A5B",
       HRD: "#2E8B57",
       E2A: "#D95F2B",
@@ -1395,7 +1540,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       MEDCOM: "#7B42BC"
     };
 
-    const DIV_LABELS = {
+    const DIV_LABELS = { GIS: "GIS (Semua Divisi)",
       BOD: "BOD (Board Of Directors)",
       HRD: "HRD (Human Resource and Development)",
       E2A: "E2A (External and Event Affairs)",
@@ -1435,9 +1580,18 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
     let currentIdx = getInitialMonthIdx();
     let currentView = "grid";
     let events = loadEvents();
+    // base = salinan data server terakhir; hanya selisihnya yang dikirim.
+    const BASE_KEY = "gis_base_v1";
+    const sig = ev => JSON.stringify(normalizeEvent(ev, false));
+    const snapshot = list => Object.fromEntries(list.map(e => [e.id, sig(e)]));
+    let base = null;
+    try { base = JSON.parse(safeGetStorage(BASE_KEY)); } catch (_) {}
+    if (!base) base = snapshot(events);
+    let serverEmpty = false;
     let adminRole = "";
     try { adminRole = sessionStorage.getItem(ADMIN_SESSION_KEY) || ""; } catch (_) {}
 
+    if (!getPin()) adminRole = "";
     function isMasterAdmin() { return adminRole === "master"; }
     function hasAnyAdmin() { return adminRole === "master" || adminRole === "secretary"; }
 
@@ -1501,8 +1655,10 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       const div = document.getElementById("divisionFilter").value;
       const st = document.getElementById("statusFilter").value;
       return events.filter(ev => {
-        if (div !== "ALL" && ev.division !== div) return false;
+        if (div !== "ALL" && ev.division !== div && ev.division !== "GIS") return false;
         if (st !== "ALL" && ev.status !== st) return false;
+        const cat = document.getElementById("categoryFilter").value;
+        if (cat !== "ALL" && (ev.category || "proker") !== cat) return false;
         if (q) {
           const hay = `${ev.title} ${ev.division} ${ev.pic} ${ev.location} ${ev.description} ${ev.notes}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -1531,7 +1687,90 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       `;
     }
 
+    const SOCIALS = [["instagram", "Instagram", "📸"], ["tiktok", "TikTok", "🎵"], ["youtube", "YouTube", "▶️"], ["linkedin", "LinkedIn", "💼"]];
+    const readStore = (key, fallback) => { try { return JSON.parse(safeGetStorage(key)) || fallback; } catch (_) { return fallback; } };
+    const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+    let showAllNews = false;
+
+    async function postContent(body, key, field) {
+      const pin = getPin();
+      if (!pin) return false;
+      try {
+        const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ pin, ...body }) });
+        const out = await res.json();
+        if (!out.ok || !out[field]) { showToast(out.error || "Code.gs belum diperbarui.", "error"); return false; }
+        safeSetStorage(key, JSON.stringify(out[field]));
+        showToast("Tersimpan.", "ok");
+        renderExtras();
+        return true;
+      } catch (_) { showToast("Gagal terhubung ke server.", "error"); return false; }
+    }
+
+    function openContentForm(title, html, onSave) {
+      profModal.querySelector("h2").textContent = title;
+      const body = profModal.querySelector(".modal-body");
+      body.innerHTML = `<form style="display:flex;flex-direction:column;gap:8px;">${html}<button type="submit" class="btn btn-olive">Simpan</button></form>`;
+      const form = body.querySelector("form");
+      form.onsubmit = async e => {
+        e.preventDefault();
+        if (await onSave(Object.fromEntries(new FormData(form)))) profModal.classList.remove("open");
+      };
+      profModal.classList.add("open");
+    }
+
+    function editNews(n = {}) {
+      openContentForm(n.id ? "Edit Berita" : "Tambah Berita", `
+        <input type="date" name="date" required value="${escapeHtml(n.date || new Date().toLocaleDateString("en-CA"))}" />
+        <input type="text" name="title" required maxlength="120" placeholder="Judul" value="${escapeHtml(n.title || "")}" />
+        <textarea name="body" maxlength="3000" placeholder="Isi berita">${escapeHtml(n.body || "")}</textarea>
+        <input type="url" name="link" placeholder="Link (opsional)" value="${escapeHtml(n.link || "")}" />`,
+        v => postContent({ news: { id: n.id, ...v } }, "gis_news_v1", "news"));
+    }
+
+    function renderExtras() {
+      let news = document.getElementById("newsBox");
+      let foot = document.getElementById("socialBar");
+      if (!news) {
+        const toolbar = document.querySelector(".toolbar");
+        news = document.createElement("section");
+        news.id = "newsBox";
+        news.style.cssText = "margin:12px 0;padding:14px 16px;border:1px solid #9BBBD8;border-radius:16px;background:#fff;";
+        toolbar.before(news);
+        foot = document.createElement("section");
+        foot.id = "socialBar";
+        foot.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;padding:14px 16px;border:1px solid #9BBBD8;border-radius:16px;background:#fff;";
+        document.getElementById("contactSection").before(foot);
+      }
+      const list = readStore("gis_news_v1", []).sort((a, b) => b.date.localeCompare(a.date));
+      news.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong>📰 Berita Terbaru</strong>${hasAnyAdmin() ? '<button type="button" class="btn" data-add>+ Tambah</button>' : ""}</div>`
+        + (list.length ? (showAllNews ? list : list.slice(0, 3)).map(n => `<details style="margin-top:8px;"><summary>${escapeHtml(n.date)} · ${escapeHtml(n.title)}</summary>
+            <p style="white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(n.body)}</p>
+            ${safeUrl(n.link) ? `<a href="${escapeHtml(n.link)}" target="_blank" rel="noopener noreferrer">Buka link</a>` : ""}
+            ${hasAnyAdmin() ? `<div style="display:flex;gap:8px;margin-top:6px;"><button type="button" class="btn" data-edit="${escapeHtml(n.id)}">Edit</button><button type="button" class="btn" data-del="${escapeHtml(n.id)}">Hapus</button></div>` : ""}</details>`).join("")
+          : '<p style="margin:8px 0 0;">Belum ada berita.</p>')
+        + (list.length > 3 ? `<button type="button" class="btn" data-all style="margin-top:8px;">${showAllNews ? "Tampilkan 3 saja" : "Lihat semua"}</button>` : "");
+      news.onclick = e => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        if ("add" in b.dataset) editNews();
+        if ("all" in b.dataset) { showAllNews = !showAllNews; renderExtras(); }
+        if (b.dataset.edit) editNews(list.find(n => n.id === b.dataset.edit));
+        if (b.dataset.del && confirm("Hapus berita ini?")) postContent({ news: { id: b.dataset.del, remove: true } }, "gis_news_v1", "news");
+      };
+
+      const links = readStore("gis_social_v1", {});
+      foot.innerHTML = '<strong style="flex-basis:100%;">🌐 Sosial Media GIS</strong>'
+        + SOCIALS.map(([k, label, icon]) => safeUrl(links[k])
+          ? `<a class="btn" href="${escapeHtml(links[k])}" target="_blank" rel="noopener noreferrer">${icon} ${label}</a>`
+          : `<span class="btn" style="opacity:0.5;cursor:default;" title="Link belum diisi">${icon} ${label}</span>`).join("")
+        + (isMasterAdmin() ? '<button type="button" class="btn" data-social>✏️ Atur Sosmed</button>' : "");
+      const edit = foot.querySelector("[data-social]");
+      if (edit) edit.onclick = () => openContentForm("Link Sosmed", SOCIALS.map(([k, label]) => `<label>${label}<input type="url" name="${k}" placeholder="https://..." value="${escapeHtml(links[k] || "")}" /></label>`).join(""),
+        v => postContent({ socials: v }, "gis_social_v1", "socials"));
+    }
+
     function renderInsights() {
+      renderExtras();
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const upcoming = events
@@ -1543,9 +1782,23 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
         })
         .filter(ev => !Number.isNaN(ev.diff) && ev.diff >= 0)
         .sort((a, b) => a.diff - b.diff)
-        .slice(0, 3);
+        .slice(0, 10);
 
       const upEl = document.getElementById("upcomingList");
+      upEl.style.cssText += ";overflow-y:auto;padding-right:4px;";
+      // Tinggi kotak = tinggi 4 item pertama, seperti sebelumnya.
+      const fitUpcoming = () => {
+        const items = upEl.querySelectorAll(".upcoming-item");
+        if (items.length <= 4) { upEl.style.maxHeight = ""; return; }
+        const four = items[3].getBoundingClientRect().bottom - items[0].getBoundingClientRect().top;
+        const bars = document.getElementById("divisionBars").getBoundingClientRect();
+        const box = upEl.getBoundingClientRect();
+        // Berdampingan (tablet/laptop): ikuti tinggi progres divisi. Bertumpuk (HP): tetap 4 item.
+        const sideBySide = bars.left >= box.right || box.left >= bars.right;
+        upEl.style.maxHeight = `${sideBySide ? Math.max(four, bars.bottom - box.top) : four}px`;
+      };
+      requestAnimationFrame(fitUpcoming);
+      window.onresize = fitUpcoming;
       if (!upcoming.length) {
         upEl.innerHTML = `<div style="font-size:0.84rem;color:var(--muted);">Belum ada proker mendatang yang terjadwal.</div>`;
       } else {
@@ -1560,23 +1813,168 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
         `).join("");
       }
 
-      document.getElementById("divisionBars").innerHTML = VALID_DIVISIONS.map(d => {
+      document.getElementById("divisionBars").innerHTML = VALID_DIVISIONS.filter(d => d !== "GIS").map(d => {
         const list = events.filter(e => e.division === d);
         const done = list.filter(e => e.status === "done").length;
         const pct = list.length ? Math.round((done / list.length) * 100) : 0;
         return `
-          <div class="div-bar-row">
+          <div class="div-bar-row" role="button" tabindex="0" data-div="${d}" aria-expanded="${openDiv === d}" style="cursor:pointer;">
             <div class="div-bar-top">
-              <span>${DIV_LABELS[d] || d}</span>
+              <span>${openDiv === d ? "▾" : "▸"} ${DIV_LABELS[d] || d}</span>
               <span style="color:var(--muted);">${done}/${list.length} (${pct}%)</span>
             </div>
             <div class="div-bar-track">
               <div class="div-bar-fill" style="width:${pct}%;background:${DIV_COLORS[d]};"></div>
             </div>
+            ${openDiv === d ? `<div style="display:flex;flex-direction:column;gap:4px;padding:6px 0 4px 14px;">${renderDivCategories(list)}</div>` : ""}
           </div>
         `;
       }).join("");
     }
+
+    function toggleDiv(e) {
+      const row = e.target.closest("[data-div]");
+      if (!row || (e.type === "keydown" && e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      const d = row.dataset.div;
+      openDiv = openDiv === d ? "" : d;
+      renderInsights();
+      document.querySelector(`#divisionBars [data-div="${d}"]`).focus();
+    }
+    document.getElementById("divisionBars").addEventListener("click", toggleDiv);
+    document.getElementById("divisionBars").addEventListener("keydown", toggleDiv);
+
+    const rekapEl = document.createElement("div");
+    rekapEl.id = "rekap";
+    rekapEl.innerHTML = `<div class="bar"><select id="rekapDiv"><option value="ALL">Semua Divisi</option>${VALID_DIVISIONS.filter(d => d !== "GIS").map(d => `<option value="${d}">${DIV_LABELS[d] || d}</option>`).join("")}</select>
+      <label>Dari <input type="date" id="rekapFrom" /></label><label>Sampai <input type="date" id="rekapTo" /></label><label><input type="checkbox" id="rekapShort" /> Ringkas</label>
+      <button type="button" class="btn btn-olive" id="rekapPrint">Cetak / Simpan PDF</button>
+      <button type="button" class="btn" id="rekapClose">Tutup</button></div><div id="rekapBody"></div>`;
+    document.body.appendChild(rekapEl);
+
+    function rekapItem(ev, no) {
+      const cat = ev.category || "proker";
+      const d = ev.detail || {};
+      const row = (label, html) => `<tr><th>${label}</th><td>${html}</td></tr>`;
+      const text = v => escapeHtml(v || "-");
+      return `<div class="item"><h4>${no}. ${escapeHtml(ev.title)}</h4><table>
+        ${row("Tanggal", text(ev.date))}
+        ${row("Divisi", text(ev.division))}
+        ${row("Status", text(STATUS_LABEL[ev.status]))}
+        ${row(CAT_UI[cat].pic, text(ev.pic))}
+        ${row(CAT_UI[cat].loc, text(ev.location))}
+        ${CAT_FIELDS[cat].map(([k, label]) => row(label, k === "linkDoc" ? renderLinkOrText(d[k]) : text(d[k]))).join("")}
+        ${cat === "proker" || cat === "penugasan" ? row("RAB / Biaya", text(ev.budget)) : ""}
+        ${row("Deskripsi", text(ev.description))}
+        ${row("Catatan Evaluasi", text(ev.notes))}
+        ${row("Notulensi &amp; Absensi", renderLinkOrText(ev.notulensi_absensi))}
+        ${row(DOC_LABEL[cat], renderLinkOrText(ev.dokumentasi))}
+        ${row("Masukan", (ev.feedbacks || []).map(f => `${escapeHtml(f.author || "Anonim")}: ${escapeHtml(f.text)}`).join("<br>") || "-")}
+      </table></div>`;
+    }
+
+    function renderRekap() {
+      const pick = document.getElementById("rekapDiv").value;
+      const divs = pick === "ALL" ? VALID_DIVISIONS.filter(d => d !== "GIS") : [pick];
+      const from = document.getElementById("rekapFrom").value;
+      const to = document.getElementById("rekapTo").value;
+      const short = document.getElementById("rekapShort").checked;
+      const shortTable = list => `<table><tr><td>Tanggal</td><td>Kegiatan</td><td>PIC</td><td>Notulensi &amp; Absensi</td><td>Dokumentasi</td></tr>${list.map(e => `<tr><td>${escapeHtml(e.date)}</td><td>${escapeHtml(e.title)}</td><td>${escapeHtml(e.pic || "-")}</td><td>${renderLinkOrText(e.notulensi_absensi)}</td><td>${renderLinkOrText(e.dokumentasi)}</td></tr>`).join("")}</table>`;
+      const printed = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+      document.getElementById("rekapBody").innerHTML = `<h2>Rekap Program Kerja GIS 2026/2027</h2><p>Dicetak: ${printed}${from || to ? ` · Periode: ${from || "awal"} s.d. ${to || "akhir"}` : ""}</p>` + divs.map(div => {
+        const list = events.filter(e => e.division === div && (e.category || "proker") === "proker" && (!from || e.date >= from) && (!to || e.date <= to)).sort((a, b) => a.date.localeCompare(b.date));
+        const done = list.filter(e => e.status === "done").length;
+        return `<h3>${DIV_LABELS[div] || div}: ${done}/${list.length} terlaksana</h3>` + (list.length ? (short ? shortTable(list) : list.map((e, i) => rekapItem(e, i + 1)).join("")) : "<p>Belum ada.</p>");
+      }).join("");
+    }
+
+    document.getElementById("btnRekap").onclick = () => { renderRekap(); document.body.classList.add("rekap-open"); };
+    document.getElementById("rekapClose").onclick = () => document.body.classList.remove("rekap-open");
+    ["rekapDiv", "rekapFrom", "rekapTo", "rekapShort"].forEach(id => document.getElementById(id).onchange = renderRekap);
+    document.getElementById("rekapPrint").onclick = () => window.print();
+
+    const PROFILE_KEY = "gis_div_profile_v1";
+    const drive = id => `https://drive.google.com/file/d/${id}/view?usp=drivesdk`;
+    const PROFILE_DEFAULT = {
+      BOD: {}, CMR: {},
+      HRD: { link: drive("1jyM3GVHE9c-6nZp5BbEp7QU02qwCBSa7"), linkLabel: "Tata Tertib" },
+      E2A: { link: drive("1xam1bPFXNkc91xyZdjCBLmc-pOBwxHJ4") },
+      AS: { link: drive("1BtFihZ-SCQDrX6sp7V4kgjeEb_084s96") },
+      MEDCOM: { link: drive("1G0J40fFrICmVw4A1BckZ5T1iCV_MM0fA") }
+    };
+    function loadProfiles() {
+      try { return JSON.parse(safeGetStorage(PROFILE_KEY)) || {}; } catch (_) { return {}; }
+    }
+    const profModal = document.createElement("div");
+    profModal.className = "backdrop";
+    profModal.innerHTML = `<div class="modal"><div class="modal-head"><h2></h2><button type="button" class="btn" data-close>&times;</button></div><div class="modal-body"></div></div>`;
+    document.body.appendChild(profModal);
+
+    function openProfile(div) {
+      const p = { ...PROFILE_DEFAULT[div], ...loadProfiles()[div] };
+      if (!p.link) p.link = (PROFILE_DEFAULT[div] || {}).link || "";
+      profModal.querySelector("h2").textContent = DIV_LABELS[div] || div;
+      const body = profModal.querySelector(".modal-body");
+      const link = /^https?:\/\//i.test(p.link || "") ? p.link : "";
+      body.innerHTML = `
+        <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px;">
+          <div style="flex:0 0 45%;max-width:240px;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:rgba(128,128,128,0.18);display:flex;align-items:center;justify-content:center;">
+            ${p.photo ? `<img src="${escapeHtml(p.photo)}" alt="Foto divisi ${div}" style="width:100%;height:100%;object-fit:cover;" />` : `<span style="color:var(--muted)">Belum ada foto</span>`}
+          </div>
+          <div style="flex:1;min-width:0;overflow-wrap:anywhere;">
+            <p style="margin:0 0 10px;white-space:pre-wrap;">${escapeHtml(p.desc || "Deskripsi belum diisi.")}</p>
+            <strong>Anggota</strong>
+            <p style="margin:4px 0 0;white-space:pre-wrap;">${escapeHtml(p.members || "Belum diisi.")}</p>
+          </div>
+        </div>
+        ${link ? `<a class="btn btn-olive" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${p.linkLabel || "SOP"}</a>` : `<p style="color:var(--muted)">Link SOP belum diisi.</p>`}
+        ${isMasterAdmin() ? `<form style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+          <strong>Edit profil (tersimpan ke Google Sheets)</strong>
+          <textarea name="desc" placeholder="Deskripsi divisi">${escapeHtml(p.desc || "")}</textarea>
+          <textarea name="members" placeholder="Nama anggota, satu nama per baris">${escapeHtml(p.members || "")}</textarea>
+          <input type="text" name="link" placeholder="Link SOP / tata tertib" value="${escapeHtml(p.link || "")}" />
+          <label>Foto <input type="file" name="photo" accept="image/*" /></label>
+          <button type="submit" class="btn btn-olive">Simpan Profil</button>
+        </form>` : ""}`;
+      const form = body.querySelector("form");
+      if (form) form.onsubmit = async e => {
+        e.preventDefault();
+        if (!isMasterAdmin()) return;
+        const all = loadProfiles();
+        const next = { ...all[div], desc: form.desc.value.trim(), members: form.members.value.trim(), link: form.link.value.trim() };
+        try {
+          const file = form.photo.files[0];
+          if (file) {
+            const img = await createImageBitmap(file);
+            const k = Math.min(1, 800 / Math.max(img.width, img.height));
+            const c = document.createElement("canvas");
+            c.width = img.width * k; c.height = img.height * k;
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            next.photo = c.toDataURL("image/jpeg", 0.8);
+          }
+          const pin = getPin();
+          if (!pin) return;
+          const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ pin, profile: { division: div, desc: next.desc, members: next.members, link: next.link, photo: file ? next.photo : "" } }) });
+          const out = await res.json();
+          if (!out.ok || !out.profiles) { showToast(out.error || "Server belum mendukung profil.", "error"); return; }
+          safeSetStorage(PROFILE_KEY, JSON.stringify(out.profiles));
+          showToast("Profil tersimpan.", "ok");
+          openProfile(div);
+        } catch (_) { showToast("Gagal menyimpan profil atau foto.", "error"); }
+      };
+      profModal.classList.add("open");
+    }
+    profModal.addEventListener("click", e => { if (e.target === profModal || e.target.closest("[data-close]")) profModal.classList.remove("open"); });
+    document.querySelectorAll(".legend .chip").forEach(chip => {
+      const div = VALID_DIVISIONS.find(d => chip.classList.contains("div-" + d));
+      if (!div) return;
+      chip.setAttribute("role", "button");
+      chip.tabIndex = 0;
+      chip.style.cursor = "pointer";
+      chip.onclick = () => openProfile(div);
+      chip.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProfile(div); } };
+    });
 
     const CELL_DECO_ICONS = [
       "data:image/webp;base64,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",
@@ -1790,12 +2188,13 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
               </div>
               <h3>${escapeHtml(ev.title)}</h3>
               <div class="meta-row">
-                <span>👤 <strong>PIC:</strong> ${escapeHtml(ev.pic || "-")}</span>
+                <span>👤 <strong>${CAT_UI[ev.category || "proker"].pic}:</strong> ${escapeHtml(ev.pic || "-")}</span>
                 <span>📍 <strong>Tempat:</strong> ${escapeHtml(ev.location || "-")}</span>
                 ${ev.budget && ev.budget !== "-" ? `<span>💰 <strong>RAB:</strong> ${escapeHtml(ev.budget)}</span>` : ""}
               </div>
               <p style="margin:0 0 8px;font-size:0.88rem;">${escapeHtml(ev.description || "Tidak ada deskripsi.")}</p>
-              ${ev.notes ? `<p style="margin:0 0 8px;font-size:0.82rem;color:var(--muted)"><strong>Catatan Admin:</strong> ${escapeHtml(ev.notes)}</p>` : ""}
+              ${renderCatDetail(ev)}
+              ${ev.notes ? `<p style="margin:0 0 8px;font-size:0.82rem;color:var(--muted)"><strong>Catatan &amp; Evaluasi:</strong> ${escapeHtml(ev.notes)}</p>` : ""}
 
               ${isMasterAdmin() ? `
                 <div class="card-actions">
@@ -1811,14 +2210,15 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
                 <strong style="font-size:0.82rem;color:var(--olive-dark)">📂 Notulensi &amp; Absensi serta Dokumentasi</strong>
                 <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;font-size:0.82rem;">
                   <div class="feedback-item" style="margin:0;"><strong>Notulensi &amp; Absensi:</strong> ${renderLinkOrText(archiveVal)}</div>
-                  <div class="feedback-item" style="margin:0;"><strong>Dokumentasi:</strong> ${renderLinkOrText(ev.dokumentasi)}</div>
+                  <div class="feedback-item" style="margin:0;"><strong>${DOC_LABEL[ev.category || "proker"]}:</strong> ${renderLinkOrText(ev.dokumentasi)}</div>
                 </div>
                 ${hasAnyAdmin() ? `
                   <form data-action="archive-form" data-id="${safeId}" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
                     <input type="text" name="notulensi_absensi" value="${escapeHtml(archiveVal)}" placeholder="Link notulensi &amp; absensi (pisahkan dengan | jika lebih dari satu)..." />
+                    <textarea name="notes" placeholder="Catatan &amp; evaluasi...">${escapeHtml(ev.notes || "")}</textarea>
                     <input type="text" name="dokumentasi" value="${escapeHtml(ev.dokumentasi || "")}" placeholder="Link dokumentasi (Google Drive / Foto)..." />
                     <div style="display:flex;justify-content:flex-end;">
-                      <button type="submit" class="btn btn-olive">Simpan Notulensi, Absensi &amp; Dokumentasi</button>
+                      <button type="submit" class="btn btn-olive">Simpan Arsip &amp; Catatan Evaluasi</button>
                     </div>
                   </form>
                 ` : `<div style="margin-top:6px;font-size:0.75rem;color:var(--muted);">🔒 Login Master Admin atau Sekretaris Divisi untuk menginput data ini.</div>`}
@@ -1870,8 +2270,14 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
         text,
         at: new Date().toLocaleDateString("id-ID")
       });
-      saveEvents();
-      showToast("Masukan terkirim.", "ok");
+      safeSetStorage(STORAGE_KEY, JSON.stringify(events));
+      base[id] = sig(ev);
+      safeSetStorage(BASE_KEY, JSON.stringify(base));
+      const last = ev.feedbacks[ev.feedbacks.length - 1];
+      fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ feedback: { id, ...last } }) })
+        .then(r => r.json())
+        .then(out => showToast(out.ok ? "Masukan terkirim." : (out.error || "Masukan gagal terkirim."), out.ok ? "ok" : "error"))
+        .catch(() => showToast("Masukan gagal terkirim. Cek internet.", "error"));
       openDayModal(ev.date);
     }
 
@@ -1885,10 +2291,11 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       if (btn) btn.disabled = true;
       ev.notulensi_absensi = form.querySelector('[name="notulensi_absensi"]').value.trim();
       ev.absensi = "";
+      ev.notes = form.querySelector('[name="notes"]').value.trim();
       ev.notulensi = "";
       ev.dokumentasi = form.querySelector('[name="dokumentasi"]').value.trim();
       saveEvents();
-      showToast("Notulensi, absensi & dokumentasi disimpan.", "ok");
+      showToast("Arsip dan catatan evaluasi disimpan.", "ok");
       openDayModal(ev.date);
     }
 
@@ -1925,7 +2332,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       if (id) {
         const ev = events.find(e => e.id === id);
         if (!ev) return;
-        document.getElementById("formModalTitle").textContent = "Edit Proker";
+        document.getElementById("formModalTitle").textContent = "Edit Kegiatan";
         document.getElementById("evtId").value = ev.id;
         document.getElementById("evtDate").value = ev.date;
         document.getElementById("evtDivision").value = VALID_DIVISIONS.includes(ev.division) ? ev.division : "BOD";
@@ -1936,15 +2343,21 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
         document.getElementById("evtBudget").value = ev.budget || "";
         document.getElementById("evtDesc").value = ev.description || "";
         document.getElementById("evtNotes").value = ev.notes || "";
+        document.getElementById("evtCategory").value = ev.category || "proker";
+        renderCatFields(ev.detail || {});
       } else {
         const cur = PERIOD_MONTHS[currentIdx];
-        document.getElementById("formModalTitle").textContent = "Tambah Proker Baru";
+        document.getElementById("formModalTitle").textContent = "Tambah Kegiatan";
         document.getElementById("evtId").value = "";
         document.getElementById("evtDate").value = presetDate || formatDateKey(cur.y, cur.m, 1);
         document.getElementById("evtStatus").value = "scheduled";
+        document.getElementById("evtCategory").value = "proker";
+        renderCatFields();
       }
       document.getElementById("formModal").classList.add("open");
     }
+
+    document.getElementById("evtCategory").addEventListener("change", () => renderCatFields(readCatFields()));
 
     document.getElementById("prokerForm").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1966,13 +2379,15 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
         pic: document.getElementById("evtPic").value.trim(),
         location: document.getElementById("evtLocation").value.trim(),
         budget: document.getElementById("evtBudget").value.trim(),
+        category: document.getElementById("evtCategory").value,
         description: document.getElementById("evtDesc").value.trim(),
         notes: document.getElementById("evtNotes").value.trim(),
         notulensi_absensi: existing ? (existing.notulensi_absensi || [existing.notulensi, existing.absensi].filter(Boolean).join(" | ")) : "",
         absensi: "",
         notulensi: "",
         dokumentasi: existing ? (existing.dokumentasi || "") : "",
-        feedbacks: existing && Array.isArray(existing.feedbacks) ? existing.feedbacks : []
+        feedbacks: existing && Array.isArray(existing.feedbacks) ? existing.feedbacks : [],
+        detail: { ...(existing && existing.detail), ...readCatFields() }
       };
       if (!payload.title) return;
       if (id) events = events.map(ev => ev.id === id ? payload : ev);
@@ -2039,7 +2454,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
     const btnRefreshSync = document.getElementById("btnRefreshSync");
     if (btnRefreshSync) btnRefreshSync.onclick = () => syncFromServer({ manual: true });
 
-    ["searchInput", "divisionFilter", "statusFilter"].forEach(id => {
+    ["searchInput", "divisionFilter", "statusFilter", "categoryFilter"].forEach(id => {
       document.getElementById(id).addEventListener("input", renderCalendar);
       document.getElementById(id).addEventListener("change", renderCalendar);
     });
@@ -2054,7 +2469,7 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
     document.getElementById("btnAdminToggle").onclick = () => {
       if (hasAnyAdmin()) {
         adminRole = "";
-        try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch (_) {}
+        try { sessionStorage.removeItem(ADMIN_SESSION_KEY); sessionStorage.removeItem(PIN_KEY); } catch (_) {}
         renderCalendar();
         showToast("Keluar dari mode admin.");
       } else {
@@ -2064,23 +2479,31 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
         setTimeout(() => document.getElementById("adminPinInput").focus(), 100);
       }
     };
-    document.getElementById("adminLoginForm").addEventListener("submit", (e) => {
+    document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const pin = document.getElementById("adminPinInput").value.trim();
-      if (pin === MASTER_PIN) {
-        adminRole = "master";
-        try { sessionStorage.setItem(ADMIN_SESSION_KEY, "master"); } catch (_) {}
+      const errorEl = document.getElementById("adminError");
+      const button = e.target.querySelector('button[type="submit"]');
+      errorEl.style.display = "none";
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ login: true, pin }) });
+        const out = await res.json();
+        if (!out.ok || !out.role) {
+          errorEl.style.display = "block";
+          showToast(out.error || "Code.gs belum diperbarui.", "error");
+          return;
+        }
+        adminRole = out.role;
+        try { sessionStorage.setItem(ADMIN_SESSION_KEY, out.role); sessionStorage.setItem(PIN_KEY, pin); } catch (_) {}
         closeModalById("adminModal");
         renderCalendar();
-        showToast("Masuk sebagai Master Admin.", "ok");
-      } else if (pin === SECRETARY_PIN) {
-        adminRole = "secretary";
-        try { sessionStorage.setItem(ADMIN_SESSION_KEY, "secretary"); } catch (_) {}
-        closeModalById("adminModal");
-        renderCalendar();
-        showToast("Masuk sebagai Admin Sekretaris.", "ok");
-      } else {
-        document.getElementById("adminError").style.display = "block";
+        showToast(out.role === "master" ? "Masuk sebagai Master Admin." : "Masuk sebagai Admin Sekretaris.", "ok");
+        if (hasPendingSync) syncToServer();
+      } catch (_) {
+        showToast("Login butuh internet. Server tidak bisa dihubungi.", "error");
+      } finally {
+        if (button) button.disabled = false;
       }
     });
 
@@ -2116,12 +2539,13 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
       downloadBlob(new Blob([JSON.stringify(events, null, 2)], { type: "application/json" }), "kalender-proker-gis-2026-2027.json");
     };
     document.getElementById("btnExportCsv").onclick = () => {
-      const headers = ["id", "date", "division", "status", "title", "pic", "location", "budget", "description", "notes", "notulensi_absensi", "dokumentasi", "feedback_count", "feedbacks_summary"];
+      const headers = ["id", "category", "detail", "date", "division", "status", "title", "pic", "location", "budget", "description", "notes", "notulensi_absensi", "dokumentasi", "feedback_count", "feedbacks_summary"];
       const rows = [headers.join(",")];
       for (const ev of events) {
         const fbs = Array.isArray(ev.feedbacks) ? ev.feedbacks : [];
         const record = {
           ...ev,
+          detail: Object.entries(ev.detail || {}).map(([k, v]) => `${k}: ${v}`).join(" | "),
           notulensi_absensi: ev.notulensi_absensi || [ev.notulensi, ev.absensi].filter(Boolean).join(" | "),
           feedback_count: fbs.length,
           feedbacks_summary: fbs.map(fb => `[${fb.at || "-"}] ${fb.author || "Anonim"}: ${fb.text}`).join(" | ")
@@ -2176,16 +2600,16 @@ Mohon bantuannya untuk dicek ya, terima kasih!</textarea>
     }
 
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && !hasPendingSync) syncFromServer();
+      if (document.visibilityState === "visible") syncFromServer();
     });
 
     // Perbarui data dari Google Sheets secara berkala selama halaman aktif.
     // Perubahan lokal yang belum terkirim tidak akan ditimpa.
     setInterval(() => {
-      if (document.visibilityState === "visible" && !hasPendingSync && !isSaving && !isSyncing) {
+      if (document.visibilityState === "visible" && !isSaving && !isSyncing) {
         syncFromServer();
       }
-    }, 30000);
+    }, 15000);
 
     renderCalendar();
     syncFromServer();
