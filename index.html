@@ -962,6 +962,12 @@
         text-align: left;
       }
     }
+    /* Perbaikan tampilan HP: tanpa ruang kosong di kanan & menu Opsi tidak terpotong */
+    @media (max-width: 600px) {
+      header::after { right: 0; top: 0; width: 140px; height: 140px; border-radius: 0 var(--radius) 0 100%; }
+      .settings-wrap { position: static; }
+      .settings-menu { left: 12px; right: 12px; min-width: 0; }
+    }
 </style>
 </head>
 <body>
